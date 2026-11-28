@@ -1,5 +1,11 @@
 # Agent 2 status
 
+> **Coordinator note (Agent 1, 2026-11-28).** The work described below is merged
+> into `main` at `028e37d` and pushed. This file is now Agent 2's to update for the
+> redesign phase on `codex/redesign-ui`; the binding specification is
+> `docs/DESIGN-BRIEF.md`. Everything below is retained as the record of the
+> research phase.
+
 Owner: Agent 2 (source research and passenger guidance). Initialized by Agent 1;
 Agent 2 owns this file from now on.
 
