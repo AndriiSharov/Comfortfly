@@ -1,4 +1,4 @@
-import { matchQuestion, suggestions } from '/matcher.js';
+import { matchQuestion, suggestions, searchTerms } from '/matcher.js';
 
 // Profile is an optional extra, so it is loaded with a dynamic import rather
 // than a static one. A static import is all-or-nothing: if /profile.js 404s,
@@ -405,14 +405,13 @@ function renderDirectory() {
     return;
   }
 
-  const query = mapState.query.trim().toLowerCase();
+  const query = searchTerms(mapState.query);
   const matched = mapState.all.filter((place) => {
     if (mapState.floorFilter !== 'all' && place.floor !== mapState.floorFilter) return false;
     if (!query) return true;
-    const haystack = [place.name, place.id, place.category, place.area, ...(place.searchAliases ?? [])]
+    const haystack = searchTerms([place.name, place.id, place.category, place.area, ...(place.searchAliases ?? [])]
       .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
+      .join(' '));
     return haystack.includes(query);
   });
 
@@ -1050,13 +1049,13 @@ const board = {
 };
 
 function boardMatches(f, q) {
-  const hay = [f.flightNumber, f.airline, f.destination?.name, f.destination?.iata]
-    .filter(Boolean).join(' ').toLowerCase();
+  const hay = searchTerms([f.flightNumber, f.airline, f.destination?.name, f.destination?.iata]
+    .filter(Boolean).join(' '));
   return q.split(/\s+/).filter(Boolean).every((term) => hay.includes(term));
 }
 
 function renderBoard() {
-  const q = board.query.trim().toLowerCase();
+  const q = searchTerms(board.query);
   const matching = q ? board.flights.filter((f) => boardMatches(f, q)) : board.flights;
   const shown = q ? matching : matching.slice(0, board.expanded ? matching.length : BOARD_CAP);
   el('board-rows').replaceChildren(
@@ -1183,7 +1182,7 @@ el('board-search-input').addEventListener('input', () => {
   board.query = el('board-search-input').value;
   board.expanded = false;
   renderBoard();
-  const q = board.query.trim().toLowerCase();
+  const q = searchTerms(board.query);
   if (q) {
     const n = board.flights.filter((f) => boardMatches(f, q)).length;
     live.textContent = n === 0

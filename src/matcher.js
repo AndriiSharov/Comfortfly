@@ -20,6 +20,28 @@ export function normalize(text) {
     .trim()} `;
 }
 
+/**
+ * Reduce a search query or a haystack to letters, digits and single spaces.
+ *
+ * Substring search without this compares raw text, so any punctuation the
+ * passenger types can never be found: "c13." does not occur inside
+ * "gate t1 c l2 c13" even though "c13" does. A trailing full stop after a gate
+ * code - the way people finish a sentence - returned zero results and told the
+ * passenger no such place existed.
+ *
+ * Folding both the query and the haystack the same way keeps partial matching
+ * ("pharm" still finds "pharmacy") while making punctuation irrelevant, and it
+ * never turns an all-punctuation query into a false "no matches" - that returns
+ * an empty string, which every caller reads as "no filter".
+ */
+export function searchTerms(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
 function scoreIntent(intent, paddedQuery) {
   let score = 0;
   const matched = [];

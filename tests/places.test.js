@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
+import { searchTerms } from '../src/matcher.js';
+
 const ROOT = path.join(import.meta.dirname, '..');
 const PLACE_DIR = path.join(ROOT, 'data', 'places');
 const SCHEMA = JSON.parse(await readFile(path.join(ROOT, 'data', 'schema', 'place.schema.json'), 'utf8'));
@@ -337,5 +339,38 @@ test('"information desk" resolves to the one physically staffed desk', () => {
   // multilingual service staff will be happy to help you."
   assert.match(matches[0].sources.map((s) => s.url).join(' '), /informationsschalter/);
 });
+
+/**
+ * Regression: a passenger typed "c13." into the Map search box and was told
+ * "No place matches that search", although Gate C13 ships in this release.
+ * This walks the real records through the real normaliser, so the search box
+ * cannot regress to raw substring comparison without a test failing here.
+ */
+test('a gate code with trailing punctuation finds its gate in the shipped records', () => {
+  const haystackOf = (r) => searchTerms([r.name, r.id, r.category, r.area, ...(r.searchAliases ?? [])]
+    .filter(Boolean)
+    .join(' '));
+  const find = (query) => {
+    const q = searchTerms(query);
+    return rows.filter((r) => q && haystackOf(r).includes(q));
+  };
+
+  const c13 = rows.filter((r) => r.id === 'gate-t1-c-l2-c13');
+  assert.equal(c13.length, 1, 'Gate C13 must exist in data/places/ for this regression to mean anything');
+  assert.equal(c13[0].name, 'Gate C13');
+
+  for (const query of ['c13', 'c13.', 'C13.', 'c13!', ' c13. ', '"c13"', '.c13']) {
+    const hits = find(query);
+    assert.equal(hits.length, 1, `"${query}" must find exactly Gate C13, got ${hits.length}`);
+    assert.equal(hits[0].id, 'gate-t1-c-l2-c13', `"${query}" must find Gate C13`);
+  }
+
+  // The same folding must not invent matches.
+  assert.equal(find('c99.').length, 0, 'an absent gate code must stay absent, not be invented');
+  assert.equal(find('zzz').length, 0, 'a query with no record must return nothing');
+  // A punctuation-only query is "no filter", never "nothing matches".
+  assert.equal(searchTerms('...'), '', 'punctuation-only folds to an empty query');
+});
+
 
 

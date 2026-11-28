@@ -15,6 +15,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { searchTerms } from '../src/matcher.js';
+
 const ROOT = path.join(import.meta.dirname, '..');
 const read = (rel) => readFile(path.join(ROOT, rel), 'utf8');
 
@@ -181,6 +183,30 @@ test('search covers both floors and matches names, aliases, categories and gates
   assert.doesNotMatch(searchBlock, /p\.floor ===/,
     'search must not be restricted to the visible floor');
 });
+
+/**
+ * Regression: typing "c13." returned "No place matches that search" even though
+ * Gate C13 is in the release. The query and the haystack were compared as raw
+ * substrings, so any punctuation the passenger typed could never be found. Both
+ * sides now fold through searchTerms() before matching.
+ */
+test('search folds punctuation so "c13." still finds Gate C13', () => {
+  const searchBlock = map.slice(map.indexOf('function searchableText'),
+    map.indexOf('/* ------------------------------------------------------------- view state */'));
+  assert.match(searchBlock, /searchTerms\(/, 'search must fold punctuation on both sides');
+  assert.match(map, /import \{ searchTerms \} from '\/matcher\.js'/,
+    'the shared normaliser must come from matcher.js, not a private copy');
+});
+
+test('a search made only of punctuation filters nothing instead of nothing matching', () => {
+  // searchTerms('...') is '', and every caller treats an empty term list as
+  // "no filter". Before the fix the raw query '...' matched no record at all.
+  assert.equal(searchTerms('...'), '', 'all-punctuation folds to an empty term');
+  assert.equal(searchTerms('  c13.  '), 'c13', 'surrounding punctuation is stripped');
+  assert.equal(searchTerms('Gate  C13!'), 'gate c13', 'runs of punctuation collapse to one space');
+  assert.equal(searchTerms('pharm'), 'pharm', 'partial words survive for prefix matching');
+});
+
 
 test('selectPlace switches the floor when the place sits on the other one', () => {
   const block = map.slice(map.indexOf('function selectPlace'), map.indexOf('function clearSelection'));

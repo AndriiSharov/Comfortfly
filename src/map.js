@@ -31,6 +31,8 @@
  * 1 or 2; an unknown place id is ignored, not fatal.
  */
 
+import { searchTerms } from '/matcher.js';
+
 const MIN_SCALE = 0.6;
 const MAX_SCALE = 5;
 
@@ -419,11 +421,11 @@ function searchableText(place) {
   if (Array.isArray(place.searchAliases)) {
     place.searchAliases.forEach(function (alias) { parts.push(alias); });
   }
-  return parts.filter(Boolean).join(' ').toLowerCase();
+  return searchTerms(parts.filter(Boolean).join(' '));
 }
 
 function filterPlaces(query) {
-  const q = String(query || '').trim().toLowerCase();
+  const q = searchTerms(query);
   const pool = state.places.filter(function (p) { return p.terminal === TERMINAL; });
   if (!q) return pool;
   const compact = q.replace(/\s+/g, '');
