@@ -405,6 +405,51 @@ function capitalize(text) {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
+/* ---------- board display state: default cap, search, show more ---------- */
+
+const BOARD_CAP = 12;
+
+const board = {
+  flights: [],
+  query: '',
+  expanded: false,
+};
+
+function boardMatches(f, q) {
+  const hay = [f.flightNumber, f.airline, f.destination?.name, f.destination?.iata]
+    .filter(Boolean).join(' ').toLowerCase();
+  return q.split(/\s+/).filter(Boolean).every((term) => hay.includes(term));
+}
+
+function renderBoard() {
+  const q = board.query.trim().toLowerCase();
+  const matching = q ? board.flights.filter((f) => boardMatches(f, q)) : board.flights;
+  const shown = q ? matching : matching.slice(0, board.expanded ? matching.length : BOARD_CAP);
+  el('board-rows').replaceChildren(
+    ...[el('board-rows').querySelector('.board-header'), ...shown.map(boardRow)],
+  );
+
+  const countEl = el('board-count');
+  const moreBtn = el('board-more');
+  const clearBtn = el('board-search-clear');
+  if (q) {
+    countEl.textContent = matching.length === 0
+      ? `No departures match "${board.query.trim()}". Check the spelling, or use the official board link above.`
+      : `Showing ${matching.length} of ${board.flights.length} departures.`;
+    moreBtn.hidden = true;
+    clearBtn.hidden = false;
+  } else {
+    countEl.textContent = matching.length > BOARD_CAP
+      ? (board.expanded
+        ? `Showing all ${matching.length} departures.`
+        : `Showing ${BOARD_CAP} of ${matching.length} departures.`)
+      : `Showing ${matching.length} of ${matching.length} departures.`;
+    moreBtn.hidden = board.expanded || matching.length <= BOARD_CAP;
+    clearBtn.hidden = true;
+  }
+  return matching;
+}
+
 function boardRow(flight) {
   const time = new Date(flight.scheduledDeparture).toLocaleTimeString('en-GB', {
     timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit',
@@ -431,9 +476,10 @@ function boardRow(flight) {
 }
 
 function renderBoardRows(flights) {
-  el('board-rows').replaceChildren(
-    ...[el('board-rows').querySelector('.board-header'), ...flights.map(boardRow)],
-  );
+  board.flights = flights;
+  board.query = '';
+  board.expanded = false;
+  renderBoard();
 }
 
 async function showFlightPanel() {
@@ -442,6 +488,7 @@ async function showFlightPanel() {
   // The official board is the only safe route when the feed fails, so it is set
   // before any fetch that might fail.
   el('official-board').href = OFFICIAL_BOARD_URL;
+  el('board-source-link').href = OFFICIAL_BOARD_URL;
   if (!state.flights) {
     const response = await fetch('/api/flights?mode=simulated');
     if (!response.ok) {
@@ -457,6 +504,16 @@ async function showFlightPanel() {
     el('sim-warning').textContent = state.flights.disclaimer;
     el('sim-warning').hidden = false;
     el('official-board').href = state.flights.officialBoardUrl;
+    el('board-source-link').href = state.flights.officialBoardUrl;
+    // One honest source line above the rows: what this board is, where real
+    // data lives. The demo clock is internal - never shown as an update time.
+    const mode = state.flights.sourceMode;
+    const sourceText = mode === 'live'
+      ? `Live board - updated ${state.flights.fetchedAt}`
+      : mode === 'schedule'
+        ? `Schedule for ${state.flights.scheduleDate}`
+        : 'Sample flights';
+    el('board-source-line').firstChild.textContent = `${sourceText} \u00B7 `;
     const select = el('fixture-select');
     // The picker offers the controlled example rows, not the whole board: the
     // board is now ~40 departures, and listing all of them in a select makes the
@@ -478,6 +535,38 @@ async function showFlightPanel() {
   el('fixture-select').value = state.activeFixture.id;
   renderFlight(state.activeFixture, state.flights);
 }
+
+/* ---------- board search + show more wiring ---------- */
+
+el('board-search-input').addEventListener('input', () => {
+  board.query = el('board-search-input').value;
+  board.expanded = false;
+  renderBoard();
+  const q = board.query.trim().toLowerCase();
+  if (q) {
+    const n = board.flights.filter((f) => boardMatches(f, q)).length;
+    live.textContent = n === 0
+      ? `No departures match. ${board.flights.length} departures are still on the board.`
+      : `${n} of ${board.flights.length} departures match the search.`;
+  } else {
+    live.textContent = `Search cleared. Showing ${Math.min(BOARD_CAP, board.flights.length)} of ${board.flights.length} departures.`;
+  }
+});
+
+el('board-search-clear').addEventListener('click', () => {
+  el('board-search-input').value = '';
+  board.query = '';
+  board.expanded = false;
+  renderBoard();
+  el('board-search-input').focus();
+  live.textContent = `Search cleared. Showing ${Math.min(BOARD_CAP, board.flights.length)} of ${board.flights.length} departures.`;
+});
+
+el('board-more').addEventListener('click', () => {
+  board.expanded = true;
+  renderBoard();
+  live.textContent = `Showing all ${board.flights.length} departures.`;
+});
 
 /* ---------- coverage, topic count, view topic chips ---------- */
 
@@ -526,6 +615,45 @@ function renderViewTopics() {
     }
   }
 }
+
+/* ---------- per-view search filters (chips + labels only, wording intact) ---------- */
+
+const VIEW_SEARCH = {
+  services: { input: () => el('services-search-input'), host: () => el('services-topics'), label: 'service questions' },
+  help: { input: () => el('help-search-input'), host: () => el('help-topics'), label: 'help questions' },
+};
+
+function wireViewSearch(viewName) {
+  const cfg = VIEW_SEARCH[viewName];
+  if (!cfg) return;
+  const input = cfg.input();
+  if (!input) return;
+  input.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase();
+    const host = cfg.host();
+    let visible = 0;
+    for (const chip of host.querySelectorAll('.chip')) {
+      const show = !q || chip.textContent.toLowerCase().includes(q);
+      chip.hidden = !show;
+      if (show) visible += 1;
+    }
+    let note = host.parentElement.querySelector('.search-match-note');
+    if (!note) {
+      note = document.createElement('p');
+      note.className = 'search-match-note';
+      note.setAttribute('role', 'status');
+      host.parentElement.insertBefore(note, host.nextSibling);
+    }
+    note.textContent = q
+      ? (visible === 0
+        ? `No ${cfg.label} match this search. The question box above still answers anything in scope.`
+        : `${visible} of ${host.querySelectorAll('.chip').length} ${cfg.label} match.`)
+      : '';
+  });
+}
+
+wireViewSearch('services');
+wireViewSearch('help');
 
 /* ---------- chat panel (same matcher, same cards, same wording) ---------- */
 
@@ -702,8 +830,11 @@ profileButton.addEventListener('click', () => {
 });
 
 el('profile-back').addEventListener('click', () => {
+  // V8: restore the view WITHOUT the focus flag so focus does not jump to the
+  // tab underneath, then return focus to the person button that opened Profile.
   closeProfile(false);
-  switchView(previousView, true);
+  switchView(previousView, false);
+  el('profile-button').focus();
 });
 
 document.addEventListener('click', (event) => {

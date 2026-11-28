@@ -41,12 +41,21 @@
         <div class="board-meta">
           <p class="location-line">Frankfurt Airport &middot; FRA</p>
           <p class="sim-tag">Flight data simulated</p>
+          <p id="board-source-line" class="board-source-line">Sample flights &middot; <a id="board-source-link" href="https://www.frankfurt-airport.com/en/flights-and-transfer/departures.html">Official Frankfurt departures</a></p>
         </div>
 
         <section id="flight-panel" class="flight-board" aria-labelledby="flight-heading">
           <div class="board-head">
             <h2 id="flight-heading">Departure board</h2>
             <p id="sim-warning" class="board-warning" hidden></p>
+          </div>
+          <p class="board-link"><a id="official-board" href="https://www.frankfurt-airport.com/en/flights-and-transfer/departures.html">Official Frankfurt departures</a></p>
+          <div class="board-search">
+            <label class="board-search-label" for="board-search-input">Search flight, destination or airline</label>
+            <div class="board-search-row">
+              <input id="board-search-input" name="board-search" type="search" placeholder="e.g. LH 400, Vienna, Lufthansa" autocomplete="off">
+              <button id="board-search-clear" type="button" hidden>Clear search</button>
+            </div>
           </div>
           <div id="board-rows" class="board-grid" role="table" aria-label="Simulated departures">
             <div class="board-header" role="row">
@@ -58,6 +67,8 @@
             </div>
           </div>
           <p class="board-note">Two gates in one row means simulated sources disagree. All rows are examples - check the official board for real flights.</p>
+          <p id="board-count" class="board-count" role="status" aria-live="polite"></p>
+          <button id="board-more" type="button" hidden>Show more departures</button>
           <div class="board-tools">
             <div id="fixture-picker" class="fixture-picker">
               <label class="fixture-label" for="fixture-select">Example flights</label>
@@ -65,7 +76,6 @@
             </div>
             <div id="flight-detail"></div>
           </div>
-          <p class="board-link"><a id="official-board" href="https://www.frankfurt-airport.com/en/flights-and-transfer/departures.html">Open the official Fraport departures board</a></p>
         </section>
 
         <section class="ask-region" aria-labelledby="ask-heading">
@@ -95,6 +105,10 @@
             <button type="submit">Ask</button>
           </form>
           <div id="services-result" class="view-result"></div>
+          <div class="search-note">
+            <label for="services-search-input">Search service questions</label>
+            <input id="services-search-input" type="search" placeholder="e.g. Wi-Fi, assistance" autocomplete="off">
+          </div>
         </div>
       </div>
     </section>
@@ -111,20 +125,11 @@
             <button type="submit">Ask</button>
           </form>
           <div id="help-result" class="view-result"></div>
-          <section class="coverage" aria-labelledby="coverage-heading">
-            <h3 id="coverage-heading" class="section-label">What this prototype covers</h3>
-            <div class="coverage-cols">
-              <div>
-                <h4 class="coverage-title">Answered from sources</h4>
-                <ul id="supported-list" class="coverage-list"></ul>
-              </div>
-              <div>
-                <h4 class="coverage-title">Not supported here</h4>
-                <ul id="unsupported-list" class="coverage-list"></ul>
-              </div>
-            </div>
-            <p class="coverage-note">Every answer cites its sources in <span class="code">docs/EVIDENCE-LEDGER.md</span>, which records who published each fact, the exact page, and when it was checked.</p>
-          </section>
+          <div class="search-note">
+            <label for="help-search-input">Search help questions</label>
+            <input id="help-search-input" type="search" placeholder="e.g. cancelled, delayed" autocomplete="off">
+          </div>
+          <p class="coverage-pointer">What this prototype covers - including what it does not answer - is listed under Profile.</p>
         </div>
       </div>
     </section>
@@ -141,6 +146,20 @@
         <li>Content checked against sources: 2026-11-28</li>
         <li>Flight data: simulated</li>
       </ul>
+      <div class="coverage">
+        <h3 id="coverage-heading" class="section-label">What this prototype covers</h3>
+        <div class="coverage-cols">
+          <div>
+            <h4 class="coverage-title">Answered from sources</h4>
+            <ul id="supported-list" class="coverage-list"></ul>
+          </div>
+          <div>
+            <h4 class="coverage-title">Not supported here</h4>
+            <ul id="unsupported-list" class="coverage-list"></ul>
+          </div>
+        </div>
+        <p class="coverage-note">Every answer cites its sources in <span class="code">docs/EVIDENCE-LEDGER.md</span>, which records who published each fact, the exact page, and when it was checked.</p>
+      </div>
       <p class="profile-note">Answers come from a deterministic matcher over pre-written sourced cards - not a generative model. The full source record is kept in <span class="code">docs/EVIDENCE-LEDGER.md</span> in the project repository.</p>
     </div>
   </section>
