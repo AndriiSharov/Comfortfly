@@ -606,3 +606,102 @@ only. The honest scope note is retained. Please confirm that reading.
 
 `docs/profile-shots/`: `01-empty-profile.png`, `02-edit-form.png`,
 `03-saved-profile.png`, `04-saved-profile-narrow.png`.
+
+---
+
+# PROFILE MODULE (round 6) - integration with Agent 2's UI
+
+Base: `codex/profile-integration`, created from `ff4118d` and merged with
+`origin/codex/departures-ui` (`d420765`). The two branches had no file in
+common, so the merge was clean.
+
+## Owned files touched
+
+- `src/profile.js` - heading adoption, foreign-node preservation.
+- `src/app.js` - the inline profile block is deleted; the shell now delegates
+  to the module and restores the tab through `onClose`.
+- `src/index.html` - `/profile.js` script tag; coverage markup removed from the
+  Profile panel and replaced by a scope note in Help.
+- `server.js` - `/profile.js` added to `STATIC_FILES` (6 routes).
+- `tests/profile.test.js`, `tests/visual.test.js`, `tests/redesign.test.js` -
+  five assertions that pinned the old inline code now assert on the module.
+
+## Defects found and fixed during integration
+
+1. **Duplicate heading.** The shell ships a static
+   `<h2 class="view-title">Profile</h2>`; `renderHeading()` added a second one,
+   so the region had two identical headings. The module now adopts the shell's
+   heading node instead of creating one.
+2. **Profile closed on its own buttons.** The document click-outside handler
+   tested `profilePanel.contains(event.target)` in the bubble phase. Clicking
+   "Add your name" re-rendered the panel, detaching the clicked node, so
+   `contains()` returned false and Profile closed as if the click were outside.
+   Containment is now tested in the capture phase, before inner handlers run.
+   This made the photo controls unreachable in the combined build.
+
+## V8 non-vacuity check (controlled mutation)
+
+The fix is `if (restoreFocus && button) button.focus();` in `closeProfile`.
+Removing only that line, keeping the signature intact:
+
+- Targeted V8 run: **10 tests, 9 pass, 1 fail** -
+  `AssertionError: closeProfile must move focus back to the profile button`.
+- Browser check with the mutation in place, Profile opened from Services and
+  closed with Back: `document.activeElement` was `BODY`, so focus was lost
+  rather than landing on the tab.
+- Original line restored; file hash matched the pre-mutation backup exactly.
+
+After restore: targeted V8 **10/10**, full suite **111/111**. The temporary
+change was never committed.
+
+## Browser verification of Back (combined UI)
+
+Each case put a real answer in the tab first, then opened Profile and pressed
+Back.
+
+| Opened from | Tab restored | Answer preserved | Focus after Back |
+| --- | --- | --- | --- |
+| Services (pharmacy answer) | `tab-services` | yes | `profile-button` |
+| Help (cancellation answer) | `tab-help` | yes | `profile-button` |
+
+Escape closes from either tab and returns to the same tab with focus on the
+button; with the duplicate handler gone, nothing falls through to Departures.
+
+## Photo and save flows (combined UI)
+
+- Unsupported file: plain-language `role="alert"`, still editing, photo kept.
+- Undecodable image: "could not be read as an image", still editing.
+- Valid 200x200 PNG: resized and stored as JPEG data URL, label becomes
+  "Change photo", "Remove photo" appears.
+- Remove: preview clears, label returns to "Choose photo".
+- Save: names and photo persist to `localStorage`, header avatar becomes the
+  photo, card shows name and email.
+- Reload: photo and name survive; Cancel discards edits and keeps the saved
+  values.
+
+## Mobile launcher clearance
+
+`elementFromPoint` sweep over `#profile-save` and `#profile-cancel` across every
+scroll position with `scroll-behavior: auto`, at 375x667 and 320x640, with the
+launcher confirmed present as a fixed element: **3458 and 3328 sample points,
+0 covered pixels.** (An earlier sweep reported 0 from a selector that matched
+nothing; that reading was discarded.)
+
+## Not verified
+
+- Visual quality of the screenshots: the model in this session cannot view
+  images, so the captures are evidence that the states rendered, not a review
+  of how they look.
+- Real-pointer clicking was unreliable in this browser session: the viewport is
+  scaled, so a synthetic click at (290,223) was delivered at (129,99). Element-
+  targeted clicks and scripted `.click()` were used instead. Worth a human pass
+  with a real mouse.
+
+## Screenshots
+
+`docs/profile-shots/`: `05-r6-saved-profile.png`, `06-r6-editing.png`,
+`07-r6-empty.png` (round 6, combined UI).
+
+## Test results
+
+Full suite: **111 tests, 111 pass, 0 fail, 0 skipped, 0 todo.**

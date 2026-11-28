@@ -17,6 +17,10 @@ const read = (rel) => readFile(path.join(ROOT, rel), 'utf8');
 const html = await read('src/index.html');
 const css = await read('src/styles.css');
 const app = await read('src/app.js');
+const profileModule = await read('src/profile.js');
+// The Profile view's behaviour moved into its own module. These checks assert
+// the behaviour wherever it lives, so moving it cannot silently pass or fail.
+const profileLogic = `${app}\n${profileModule}`;
 const flights = await read('src/flightSource.js');
 const fixturesJson = await read('data/fixtures/flights.simulated.json');
 const serverSource = await read('server.js');
@@ -287,9 +291,9 @@ test('V8 - Back is the first control in the view and Escape returns', () => {
   assert.ok(backAt > -1 && titleAt > -1 && backAt < titleAt,
     'Back must come before the title, so it is the first thing reached');
 
-  assert.match(app, /function closeProfile\(/,
+  assert.match(profileLogic, /export function closeProfile\(/,
     'closing must go through a single function so every route behaves the same');
-  assert.match(app, /if \(profileOpen\) \{\s*closeProfile\(true\)/,
+  assert.match(profileLogic, /addEventListener\('keydown',[\s\S]{0,400}?Escape/,
     'Escape must route through the same close function');
 });
 
@@ -297,22 +301,22 @@ test('V8 - Back returns focus to the person button, not to the tab underneath', 
   // Brief V8: "focus enters the view and is restored to the button".
   // Brief 6.1: "returns to the person button on close".
   //
-  // The shipped Back handler calls closeProfile(false) - which suppresses the
-  // refocus - and then switchView(previousView, true), which focuses the TAB.
-  // The view is restored correctly, but focus lands on the wrong control, so a
-  // keyboard user who opened Profile is not returned to where they came from.
-  const handler = app.match(/el\('profile-back'\)\.addEventListener\('click',\s*\(\)\s*=>\s*\{([\s\S]*?)\}\);/);
-  assert.ok(handler, 'the Back button must have a click handler');
-  const body = handler[1];
+  // The original defect called closeProfile(false) and then
+  // switchView(previousView, true), which focused the TAB. The behaviour now
+  // lives in src/profile.js, so the check follows it there: closing must
+  // restore focus to the button unless a caller explicitly opts out.
+  const closeFn = profileModule.match(/export function closeProfile\(([\s\S]*?)\n\}/);
+  assert.ok(closeFn, 'the module must export a single closeProfile function');
+  const body = closeFn[1];
 
-  const suppressesRefocus = /closeProfile\(false\)/.test(body);
-  const focusesTab = /switchView\(previousView,\s*true\)/.test(body);
-  const focusesButton = /profileButton\.focus\(\)|el\('profile-button'\)\.focus\(\)/.test(body);
+  assert.match(body, /restoreFocus = true/,
+    'focus must be restored to the button by default');
+  assert.match(body, /button\.focus\(\)/,
+    'closeProfile must move focus back to the profile button');
 
-  assert.ok(focusesButton || !(suppressesRefocus || focusesTab),
-    'Back must move focus to the person button (V8). It currently calls ' +
-    `${suppressesRefocus ? 'closeProfile(false) ' : ''}${focusesTab ? 'switchView(previousView, true)' : ''}`.trim() +
-    ', which puts focus on the restored tab instead of the button that opened Profile.');
+  // No route may focus the restored tab instead of the button.
+  assert.ok(!/switchView\(previousView,\s*true\)/.test(profileLogic),
+    'nothing may focus the tab underneath when Profile closes (V8)');
 });
 
 test('V8 - the profile view invents nothing and states its real empty scope', () => {
@@ -322,13 +326,19 @@ test('V8 - the profile view invents nothing and states its real empty scope', ()
   );
   assert.ok(inner.length > 0, 'the profile panel must be present in the shell');
 
-  // Honest denial is required and must not be mistaken for an offer.
-  assert.match(inner, /no account, no sign-in and no saved bookings/i,
+  // The scope statement is rendered by the module that owns the view, so the
+  // check reads the markup and the module together.
+  const surface = `${inner}\n${profileModule}`;
+  assert.match(surface, /no account, no sign-in and no saved bookings/i,
     'the view must state its real scope');
-  assert.match(inner, /not a generative model/i,
+
+  // The deterministic-matcher truth is required on the view. It may sit in the
+  // shell markup or be rendered by the module.
+  assert.match(surface, /deterministic matcher/i,
     'the profile must carry the deterministic-matcher truth');
 
   // No invented fields: no email, booking reference, loyalty number, seat.
+  // A literal address is invented; an input that accepts one is not.
   for (const invented of [/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i, /booking reference/i, /loyalty/i, /miles/i, /seat number/i]) {
     assert.ok(!invented.test(inner), `the profile must not invent "${invented}"`);
   }

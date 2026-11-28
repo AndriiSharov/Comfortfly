@@ -11,6 +11,7 @@ const STATIC_FILES = {
   '/index.html': ['src/index.html', 'text/html; charset=utf-8'],
   '/app.js': ['src/app.js', 'text/javascript; charset=utf-8'],
   '/matcher.js': ['src/matcher.js', 'text/javascript; charset=utf-8'],
+  '/profile.js': ['src/profile.js', 'text/javascript; charset=utf-8'],
   '/styles.css': ['src/styles.css', 'text/css; charset=utf-8'],
 };
 

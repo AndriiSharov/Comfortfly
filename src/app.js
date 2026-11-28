@@ -1,4 +1,5 @@
 import { matchQuestion, suggestions } from '/matcher.js';
+import { initProfile, openProfile, closeProfile } from '/profile.js';
 
 const state = { cards: new Map(), intents: null, flights: null, activeFixture: null };
 
@@ -568,15 +569,7 @@ el('board-more').addEventListener('click', () => {
   live.textContent = `Showing all ${board.flights.length} departures.`;
 });
 
-/* ---------- coverage, topic count, view topic chips ---------- */
-
-function renderCoverage() {
-  const supported = state.intents.intents.filter((i) => i.supported);
-  const unsupported = state.intents.intents.filter((i) => !i.supported);
-  el('supported-list').replaceChildren(...supported.map((i) => h('li', { text: i.label })));
-  el('unsupported-list').replaceChildren(...unsupported.map((i) => h('li', {},
-    h('strong', { text: i.label }), h('span', { text: ` - ${i.reason}` }))));
-}
+/* ---------- topic count, view topic chips ---------- */
 
 function renderTopicCount(cards) {
   const counts = { verified: 0, uncertain: 0, outdated: 0, unavailable: 0, simulated: 0 };
@@ -792,61 +785,70 @@ chatPanel.addEventListener('keydown', (event) => {
 });
 
 /* ---------- profile view ---------- */
+// The Profile behaviour lives in /profile.js. The shell keeps the markup and
+// the button wiring, and the module owns deciding what the panel shows.
 
 const profileButton = el('profile-button');
 const profilePanel = el('profile-panel');
 let profileOpen = false;
-let profileCloseTimer = null;
 
-function openProfile() {
-  clearTimeout(profileCloseTimer);
-  profileOpen = true;
-  if (TAB_IDS.includes(activeView)) previousView = activeView;
-  for (const tabId of TAB_IDS) el(`view-${tabId}`).hidden = true;
-  profilePanel.hidden = false;
-  profilePanel.dataset.open = 'false';
-  void profilePanel.offsetWidth;
-  profilePanel.dataset.open = 'true';
-  profileButton.setAttribute('aria-expanded', 'true');
-  profilePanel.focus();
+/** Put the shell back on the tab the person came from. */
+function restoreShellView(viewId) {
+  const target = TAB_IDS.includes(viewId) ? viewId : 'departures';
+  for (const tabId of TAB_IDS) {
+    el(`view-${tabId}`).hidden = tabId !== target;
+    const tab = el(`tab-${tabId}`);
+    if (!tab) continue;
+    const selected = tabId === target;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  }
+  activeView = target;
+  previousView = target;
 }
 
-function closeProfile(refocus = false) {
+initProfile({
+  button: profileButton,
+  panel: profilePanel,
+  onClose: (viewId) => {
+    profileOpen = false;
+    restoreShellView(viewId);
+  },
+});
+
+function openProfileView() {
+  const view = TAB_IDS.includes(activeView) ? activeView : previousView;
+  profileOpen = true;
+  for (const tabId of TAB_IDS) el(`view-${tabId}`).hidden = true;
+  openProfile(view);
+}
+
+function closeProfileView({ restoreFocus = true } = {}) {
   if (!profileOpen) return;
-  profileOpen = false;
-  profilePanel.dataset.open = 'false';
-  profileButton.setAttribute('aria-expanded', 'false');
-  profileCloseTimer = setTimeout(() => { profilePanel.hidden = true; }, 160);
-  if (refocus) {
-    profileButton.focus();
-    return;
-  }
-  switchView(previousView);
+  // closeProfile() restores the tab through onClose, then focuses the button.
+  closeProfile({ restoreFocus });
 }
 
 profileButton.addEventListener('click', () => {
-  if (profileOpen) closeProfile(true);
-  else openProfile();
+  if (profileOpen) closeProfileView({ restoreFocus: true });
+  else openProfileView();
 });
 
-el('profile-back').addEventListener('click', () => {
-  // V8: restore the view WITHOUT the focus flag so focus does not jump to the
-  // tab underneath, then return focus to the person button that opened Profile.
-  closeProfile(false);
-  switchView(previousView, false);
-  el('profile-button').focus();
-});
-
+// Capture phase on purpose: a click inside the panel can re-render it, which
+// detaches the node that was clicked. By the time a bubble-phase handler runs,
+// profilePanel.contains(event.target) is false and Profile would close on its
+// own buttons. Testing containment before the inner handlers run keeps the
+// decision honest.
 document.addEventListener('click', (event) => {
   if (!profileOpen) return;
   if (profilePanel.contains(event.target) || profileButton.contains(event.target)) return;
-  closeProfile(false);
-});
+  closeProfileView({ restoreFocus: false });
+}, true);
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   if (profileOpen) {
-    closeProfile(true);
+    closeProfileView({ restoreFocus: true });
     return;
   }
   if (chatOpen) closeChat(true);
@@ -863,9 +865,7 @@ async function boot() {
   state.intents = await intentsResponse.json();
   for (const card of cards.cards) state.cards.set(card.id, card);
   renderTopicCount(cards.cards);
-  el('profile-topics').textContent = `Sourced topics: ${cards.cards.length}`;
 
-  renderCoverage();
   renderViewTopics();
 
   const chips = el('chips');

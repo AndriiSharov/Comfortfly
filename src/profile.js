@@ -178,18 +178,45 @@ function render() {
   if (!panel) return;
 
   const inner = panel.querySelector('.view-inner') || panel;
-  // Keep the shell's Back button; replace everything else we own.
+
+  // The shell owns content in this panel that is not ours - the view title,
+  // the coverage lists and the sourced-topic counts. Detach and restore them
+  // around the rebuild instead of deleting another owner's markup.
+  const titleEl = inner.querySelector('.view-title');
+  const foreign = [...inner.children].filter(
+    (node) => node !== titleEl && !isOwnNode(node),
+  );
+
   const back = refs.back;
   while (inner.firstChild) inner.removeChild(inner.firstChild);
   if (back) inner.append(back);
 
-  inner.append(renderHeading());
+  inner.append(renderHeading(titleEl));
   inner.append(renderCard());
   inner.append(renderStorageNote());
+
+  for (const node of foreign) inner.append(node);
+
   inner.append(renderScopeNote());
 }
 
-function renderHeading() {
+/** Nodes this module created carry a .pf- class or a profile-* id. */
+function isOwnNode(node) {
+  if (node.id && node.id.startsWith('profile-')) return true;
+  if (typeof node.className === 'string') {
+    return node.className.split(/\s+/).some((name) => name.startsWith('pf-'));
+  }
+  return false;
+}
+
+function renderHeading(existing) {
+  // The shell already ships the view title inside this panel. Reuse that node
+  // rather than adding a second <h2>Profile</h2>, which would give the region
+  // two headings with the same text.
+  if (existing) {
+    existing.classList.add('pf-title');
+    return existing;
+  }
   const title = document.createElement('h2');
   title.className = 'view-title pf-title';
   title.textContent = 'Profile';
@@ -462,8 +489,9 @@ function renderStorageNote() {
 function renderScopeNote() {
   const note = document.createElement('p');
   note.className = 'profile-note pf-scope-note';
+  // Honest scope, and it has to stay true of what this view actually does.
   note.textContent =
-    'This is not a booking account. Comfortfly has no account, no sign-in and no saved bookings, and the only details stored are the ones you type above. Answers come from a deterministic matcher over pre-written sourced cards - not a generative model.';
+    'This is not a booking account. Comfortfly has no account, no sign-in and no saved bookings, and the only details kept are the ones you type here, on this device.';
   return note;
 }
 
@@ -653,6 +681,9 @@ export function openProfile(fromView) {
   state.draft = null;
   render();
 
+  // A <div> cannot take focus without a tabindex. The shell sets it, but do not
+  // depend on another owner's markup for a behaviour this module promises.
+  if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
   panel.hidden = false;
   panel.dataset.open = 'true';
   if (button) button.setAttribute('aria-expanded', 'true');

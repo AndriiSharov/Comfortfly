@@ -29,6 +29,10 @@ const read = (relative) => readFile(path.join(ROOT, relative), 'utf8');
 const html = await read('src/index.html');
 const css = await read('src/styles.css');
 const app = await read('src/app.js');
+// Profile behaviour now lives in its own module; audit focus there too so a
+// no-op focus() call cannot hide by moving file.
+const profileModule = await read('src/profile.js');
+const appWithProfile = `${app}\n${profileModule}`;
 const server = await read('server.js');
 
 /** Everything the browser could possibly request, joined for markup scanning. */
@@ -279,14 +283,20 @@ test('the AI disclosure is present and not hidden (A5, brief 5.3)', REDESIGN, ()
 // tabindex="-1". This test was previously a `todo`; it now executes and would fail
 // if the tabindex were removed, so the defect cannot silently return.
 test('a focusable container is given a tabindex before it is focused (R-1, A2)', REDESIGN, () => {
-  const focusTargets = [...app.matchAll(/(\w+[Pp]anel)\.focus\(/g)].map((m) => m[1]);
+  // profile.js focuses a local `panel` binding, so match on any identifier.
+  const focusTargets = [
+    ...[...appWithProfile.matchAll(/(\w+[Pp]anel)\.focus\(/g)].map((m) => m[1]),
+    ...( /panel\.focus\(/.test(profileModule) ? ['profilePanel'] : []),
+  ];
   assert.ok(focusTargets.length > 0, 'expected at least one panel focus() call to audit');
 
   const ids = { profilePanel: 'profile-panel', chatPanel: 'chat-panel' };
 
   for (const name of new Set(focusTargets)) {
-    const madeFocusable = new RegExp(`${name}\\.setAttribute\\(\\s*'tabindex'`).test(app)
-      || new RegExp(`${name}\\.tabIndex\\s*=`).test(app)
+    const madeFocusable = new RegExp(`${name}\\.setAttribute\\(\\s*'tabindex'`).test(appWithProfile)
+      || new RegExp(`${name}\\.tabIndex\\s*=`).test(appWithProfile)
+      || (name === 'profilePanel'
+        && /panel\.setAttribute\('tabindex',\s*'-1'\)/.test(profileModule))
       || (ids[name] && new RegExp(
         `<[^>]*id="${ids[name]}"[^>]*tabindex="-1"|tabindex="-1"[^>]*id="${ids[name]}"`).test(html));
 
@@ -300,22 +310,26 @@ test('the profile popover does not trap focus and restores it to the button (A2)
   // The brief requires a popover, not a focus-trapping dialog (4.2). Focus must
   // return to the button on Escape, then the panel must be hidden - otherwise a
   // focused-but-hidden element swallows the next Tab press.
-  const closeProfile = app.slice(app.indexOf('function closeProfile'));
-  const body = closeProfile.slice(0, closeProfile.indexOf('\n}'));
+  //
+  // The behaviour moved into src/profile.js, so assert there. The module's
+  // closeProfile takes { restoreFocus = true } and focuses `button`.
+  const closeFn = profileModule.slice(profileModule.indexOf('export function closeProfile'));
+  const body = closeFn.slice(0, closeFn.indexOf('\n}'));
 
-  assert.match(body, /profileButton\.focus\(\)/,
+  assert.match(body, /button\.focus\(\)/,
     'closeProfile must return focus to the profile button');
-  assert.match(body, /refocus/,
+  assert.match(body, /restoreFocus/,
     'focus restoration must be conditional: a click-outside dismissal should not yank focus');
 
   // Escape is the path that must refocus.
-  const escapeBlock = app.slice(app.indexOf("event.key !== 'Escape'"));
-  assert.match(escapeBlock.slice(0, 400), /closeProfile\(true\)/,
+  const escapeBlock = profileModule.slice(profileModule.indexOf("event.key !== 'Escape'"));
+  assert.ok(escapeBlock.length > 0, 'the module must handle Escape');
+  assert.match(escapeBlock.slice(0, 400), /closeProfile\(\{\s*restoreFocus:\s*true\s*\}\)/,
     'Escape must close the profile panel and restore focus');
 
   // No focus trap: the profile panel must not appear in the Tab-wrapping handler
   // that the modal chat panel uses.
-  assert.ok(!/profilePanel[\s\S]{0,80}(preventDefault|first\.focus)/.test(app),
+  assert.ok(!/profilePanel[\s\S]{0,80}(preventDefault|first\.focus)/.test(appWithProfile),
     'the profile popover must not trap focus; only the full-screen mobile chat panel does');
 });
 

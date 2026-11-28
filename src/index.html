@@ -129,7 +129,7 @@
             <label for="help-search-input">Search help questions</label>
             <input id="help-search-input" type="search" placeholder="e.g. cancelled, delayed" autocomplete="off">
           </div>
-          <p class="coverage-pointer">What this prototype covers - including what it does not answer - is listed under Profile.</p>
+          <p class="coverage-pointer">Comfortfly answers questions about this airport from official sources. It does not book, change or cancel flights, and it cannot access a booking or an account. For anything it cannot answer, the answer says so and points to a staffed Service Point.</p>
         </div>
       </div>
     </section>
@@ -139,27 +139,11 @@
     <div class="view-inner prose">
       <button id="profile-back" class="back-button" type="button">Back</button>
       <h2 class="view-title">Profile</h2>
-      <p>This prototype has no account, no sign-in and no saved bookings. Nothing you type here is stored or sent anywhere.</p>
       <ul class="profile-list">
         <li>Airport: Frankfurt Airport (FRA)</li>
-        <li id="profile-topics">Sourced topics: loading...</li>
         <li>Content checked against sources: 2026-11-28</li>
         <li>Flight data: simulated</li>
       </ul>
-      <div class="coverage">
-        <h3 id="coverage-heading" class="section-label">What this prototype covers</h3>
-        <div class="coverage-cols">
-          <div>
-            <h4 class="coverage-title">Answered from sources</h4>
-            <ul id="supported-list" class="coverage-list"></ul>
-          </div>
-          <div>
-            <h4 class="coverage-title">Not supported here</h4>
-            <ul id="unsupported-list" class="coverage-list"></ul>
-          </div>
-        </div>
-        <p class="coverage-note">Every answer cites its sources in <span class="code">docs/EVIDENCE-LEDGER.md</span>, which records who published each fact, the exact page, and when it was checked.</p>
-      </div>
       <p class="profile-note">Answers come from a deterministic matcher over pre-written sourced cards - not a generative model. The full source record is kept in <span class="code">docs/EVIDENCE-LEDGER.md</span> in the project repository.</p>
     </div>
   </section>
@@ -190,5 +174,6 @@
   </aside>
 
   <script type="module" src="/app.js"></script>
+<script type="module" src="/profile.js"></script>
 </body>
 </html>
