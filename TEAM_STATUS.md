@@ -4,13 +4,16 @@ Owner: Agent 1. Updated: 2026-11-28.
 
 ## Where the project is
 
-**Stage: integration complete, full test sweep passed, awaiting authenticated push.**
+**Stage: redesign - design brief published, Agents 2 and 3 cleared to start.**
 
-Agent 2's research branch and Agent 3's prototype branch are both merged into
-`main`. All findings were adjudicated: two were real defects in the coordinator's
-own content and are fixed, one was adopted, two were reviewed and accepted as-is,
-and one of Agent 3's five claims could not be reproduced and is recorded as
-unconfirmed rather than accepted on assertion.
+The functional prototype is complete and integrated on `main` at `028e37d`
+(pushed and verified). The current phase is a substantial visual redesign:
+profile control top-right, "Ask AI" launcher bottom-left opening a slide-out chat
+panel, and an interface that reads as airport wayfinding rather than a generic
+dashboard.
+
+The binding specification is **`docs/DESIGN-BRIEF.md`** on branch
+`codex/redesign-coordination`.
 
 ## Snapshot
 
@@ -18,36 +21,58 @@ unconfirmed rather than accepted on assertion.
 | --- | --- |
 | Airport chosen | Frankfurt Airport (FRA), Fraport AG |
 | Passenger scenario | Delayed/cancelled flight, already at the airport, needs a service and knows their rights |
-| Answer cards | 11 (7 verified, 3 uncertain, 1 unavailable by design) |
+| Answer cards | 11 (7 verified, 3 uncertain, 1 unavailable by design) - unchanged by the redesign |
 | Sources in inventory | 16, all opened and read on 2026-11-28; all 16 URLs re-requested and HTTP 200 |
 | Live flight data | None available. Flight cards are simulated and labelled as such. |
-| Automated tests | 32 passing (`npm test`) |
-| Manual browser checks | 22, all passing: pharmacy, flight status, unknown flight, all five flight fixtures, ambiguity, unsupported, no-match, source outage, status-border regression, keyboard-only, 375 / 768 / 1280 px |
-| Integrated commits | `3d94edd` (research), `dd41ece` (prototype) - no conflicts |
-| Repository state | Local `main` ahead of `origin/main` by 6 commits; **cannot push - no GitHub credentials in this environment** |
+| Answer mechanism | Deterministic keyword matcher over pre-written cards. **Not a generative model** - see below. |
+| Automated tests | 32 passing on `main` (`node --test "tests/*.test.js"`) |
+| Integrated commits (functional) | `3d94edd` (research), `dd41ece` (prototype), `028e37d` (integration fixes) |
+| Repository state | `main` = `origin/main` = `028e37d`. Redesign work is on separate branches. |
+
+## The honesty constraint that shapes this phase
+
+The launcher is labelled "Ask AI" because that is the requested product label, but
+`src/matcher.js` is a keyword scorer - word weight 1, phrase weight 3,
+flight-number boost, five result kinds - with no model, no network call, and no
+generation. Answers are pre-written cards checked against cited sources.
+
+The redesign therefore **must** state, visibly and without scrolling, that this is
+a sourced answer matcher rather than generative AI. That is brief section 5.3 and
+acceptance criterion A5. Implying a live AI integration would be a factual
+misstatement of the same class as an unsourced opening-hours claim.
+
+The profile button is held to the same rule: there is no account, no sign-in, no
+saved booking, and no stored personal data, and the redesign must not pretend
+otherwise.
+
+## Branches
+
+| Agent | Branch | Owns |
+| --- | --- | --- |
+| Agent 1 | `codex/redesign-coordination` | `docs/**`, status files, `server.js`, `src/matcher.js`, `data/**` |
+| Agent 2 | `codex/redesign-ui` | `src/index.html`, `src/styles.css`, `src/app.js` |
+| Agent 3 | `codex/redesign-review` | `tests/**` (additive), `docs/REDESIGN-REVIEW.md` |
+
+`src/**` and `tests/**` are disjoint on purpose, so the two branches merge without
+conflict. Merge order: UI first, then review.
 
 ## Blocker needing the user
 
-The repository `https://github.com/AndriiSharov/Comfortfly.git` exists and both agent
-branches are pushed to it, but this environment has no GitHub credentials, so
-`git push` fails with `Invalid username or token`. Everything is committed locally on
-`main`. The user needs to run one authenticated push:
+None. `git push` works from this environment; the earlier "no credentials" belief
+was wrong and is corrected in `HANDOFFS.md` H-008.
 
-```bash
-git push origin main
-```
+## What is left
 
-## What is left for the team
+1. Agent 2 implements on `codex/redesign-ui` against `docs/DESIGN-BRIEF.md`.
+2. Agent 3 reviews and tests on `codex/redesign-review` against A1-A12, without
+   editing `src/**`.
+3. Agent 1 integrates both branches, re-runs the full suite plus browser checks,
+   and updates `README.md`, `docs/DEMO-SCRIPT.md`, `docs/PITCH.md`, and the
+   evidence ledger.
 
-Nothing blocks a demo. If there is time after the push:
-
-1. Someone with browser access to EUR-Lex could check Regulation 261/2004 text
-   directly (CELEX 32004R0261) and settle the 3,000 / 3,500 km band question that
-   Agent 2 raised as F-003. Automated retrieval is blocked, so it needs a human.
-2. The three `uncertain` cards still rest on Fraport's archived page. A current
-   replacement would raise them to `verified`.
-3. The reduced-mobility parking source (F-004) remains verified but unused. Wiring a
-   twelfth card to it is the cheapest way to add passenger value.
+Optional, if time remains after the redesign: a human check of EUR-Lex CELEX
+32004R0261 (F-003); replacing the archived page behind the three `uncertain` cards;
+wiring a twelfth card to the unused reduced-mobility parking source (F-004).
 
 ## Honest limitations
 
@@ -55,8 +80,9 @@ Nothing blocks a demo. If there is time after the push:
   fixtures, not a live board.
 - Three of eleven cards rest on an archived Fraport page.
 - No real passenger testing has taken place. None is claimed anywhere in the
-  project.
+  project, and the redesign does not change that.
 - The matcher is keyword-based. It can be beaten by unusual phrasing; that is why
   declines are treated as a feature, not an error.
-- Agent 3's reported Node test-glob failure (D-4) was not reproducible on Node
-  v26.13.1. The change is harmless and kept, but it is unproven here.
+- The redesign is not yet implemented or tested. This file will be updated when it
+  is.
+- Nothing is deployed. The application runs locally only.

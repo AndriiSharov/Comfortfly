@@ -176,9 +176,209 @@ git push origin main
 included in that single push. Those remote branches are left untouched - they are
 not deleted or rewritten.
 
+**Resolved.** The push did succeed: `028e37d` is on `origin/main`, verified by the
+GitHub API and by a clean clone that ran 32/32 tests. The earlier "no credentials"
+diagnosis was wrong and is kept above only as a record of what was believed at the
+time.
+
 ---
 
-# TEAM HANDOFF - copy this block to Agents 2 and 3
+## H-009 - 2026-11-28 - Coordinator - Redesign scope, direction, and file ownership
+
+The user requested a substantial visual redesign: profile control top-right, an
+"Ask AI" launcher bottom-left, and a slide-out chat panel, with a design that reads
+as airport wayfinding rather than a generic AI dashboard.
+
+Before writing anything I inspected the answer mechanism rather than assuming what
+"AI" meant in this codebase. `src/matcher.js` is a deterministic keyword scorer:
+word weight 1, phrase weight 3, flight-number boost, five result kinds. There is no
+model, no network call, and no generation. `src/app.js` renders pre-written cards
+from `data/answers/*.json` by `answerId`. So the launcher may carry the requested
+label "Ask AI", but the interface must say plainly that this is a **sourced answer
+matcher, not generative AI**. That disclosure is now a mandatory, visible part of
+the design (brief section 5.3) and an acceptance criterion (A5).
+
+Two other constraints were discovered and written into the brief rather than left
+for the implementers to trip over:
+
+1. `server.js` serves only the five routes in `STATIC_FILES`. **Any new browser
+   file would 404.** The brief requires Agent 2 to work inside the three existing
+   files; the single permitted `STATIC_FILES` edit belongs to Agent 1.
+2. `tests/server.test.js` asserts the served HTML contains `Ask the Airport` and
+   `Flight data simulated`. Those two literal strings must survive the redesign.
+
+Deliverable: **`docs/DESIGN-BRIEF.md`** on branch `codex/redesign-coordination`.
+It is binding, records decisions rather than options, and carries acceptance
+criteria A1-A12 plus ten behaviours that must not regress.
+
+**Consequence for Agents 2 and 3:** branch as follows and do not edit outside your
+ownership list. The two branches are deliberately disjoint (`src/**` versus
+`tests/**`), so they merge without conflict.
+
+| Agent | Branch | Owns | Must not touch |
+| --- | --- | --- | --- |
+| Agent 2 | `codex/redesign-ui` | `src/index.html`, `src/styles.css`, `src/app.js` | `src/matcher.js`, `data/**`, `tests/**`, `server.js`, any `.md` |
+| Agent 3 | `codex/redesign-review` | `tests/**` (additive only), `docs/REDESIGN-REVIEW.md` | `src/**` while Agent 2 is working |
+| Agent 1 | `codex/redesign-coordination` | `docs/**`, `TEAM_STATUS.md`, `HANDOFFS.md`, `team/**`, `server.js`, `src/matcher.js`, `data/**` | Agent 2's files during implementation |
+
+---
+
+# TEAM HANDOFF - copy this block to Agent 2 (redesign implementation)
+
+Read `docs/DESIGN-BRIEF.md` on `codex/redesign-coordination` in full before
+starting. It is binding; "must" means a reviewer may reject the work for not
+following it.
+
+## Your branch
+
+`codex/redesign-ui`, branched from `main` once this brief is merged.
+
+## Your files
+
+`src/index.html`, `src/styles.css`, `src/app.js`. Nothing else. Specifically do
+not edit `src/matcher.js`, `data/**`, `tests/**`, `server.js`, or any `.md` file.
+
+## The one technical trap
+
+`server.js` serves only `/`, `/index.html`, `/app.js`, `/matcher.js`,
+`/styles.css`. **A new browser file you add will 404.** Implement inside the three
+existing files. If you genuinely cannot, stop and report it - Agent 1 owns the
+single `STATIC_FILES` edit; do not make it yourself.
+
+## The design direction in one sentence
+
+The interface is a wayfinding surface: every element earns its place by helping
+the passenger decide where to go next. Read brief section 2 for the concrete
+rules - one font family, two weights, five colour roles plus one signal-blue
+accent reserved for interactive affordances, one 8px radius, hairlines instead of
+shadows.
+
+## What is banned
+
+Brief section 2.2 lists these as rejectable: gradient backgrounds as the primary
+idea, drop shadows on every surface (one elevation maximum), a card per content
+block, marketing copy larger than answer text, a badge or pill on every row,
+decorative icons that carry no information, and mixed corner radii.
+
+## The two new components
+
+- **Profile button**, top-right of the header, circular, 40px, accessible name
+  "About this session", `aria-haspopup`. It opens a small anchored popover - not a
+  focus-trapping dialog. Contents are listed in brief 4.2 and must stay honest:
+  no sign-in, no account, nothing stored. Escape, click-outside, and clicking the
+  button again all dismiss it; focus returns to the button.
+- **"Ask AI" launcher**, fixed bottom-left, 8px radius (deliberately not a pill,
+  so it is not confusable with the circular profile button). It opens a panel that
+  slides in from the left over 220ms, `min(420px, 100vw)`, labelled and described
+  in brief section 5. On mobile it covers the viewport and traps focus; on desktop
+  the page behind stays visible and undimmed.
+
+## The mandatory disclosure
+
+Brief section 5.3. The panel header carries, directly under the title and visible
+without scrolling:
+
+> Sourced answer matcher - not generative AI. Answers come from pre-written cards
+> checked against official sources. It will decline rather than guess.
+
+Do not hide this behind a tooltip or an info icon. Do not soften it to the point
+where it stops being a disclosure. A close paraphrase also appears once on the main
+page near the input. This is the honest resolution of an "Ask AI" label on a
+keyword matcher, and it is not optional.
+
+## The chat panel is not a widget
+
+It must reuse the same `ask()` path, the same matcher, the same cards, and the same
+`renderAnswer` semantics. **The same question must never produce a different answer
+in the panel than on the main page.** Agent 3 tests exactly that (A6). Do not add a
+fake typing animation: the matcher is synchronous and local, so a simulated delay
+would be theatre.
+
+## Preserve these
+
+Brief section 9 lists ten behaviours that must still work, including: the pharmacy
+card with four sources, the simulated flight label, a real `data-status` attribute
+on every card (a past defect silently dropped it - see the comment in `app.js`),
+ambiguity offering a choice, unsupported questions declining with a reason, `LH400`
+routing to the flight card, focus moving to the answer, and all 32 existing tests
+passing. Also keep the literal strings `Ask the Airport` and `Flight data
+simulated` in `index.html`.
+
+## When you are done
+
+Run `node --test "tests/*.test.js"` before pushing - all 32 must pass. Push
+`codex/redesign-ui` and report which of A1-A12 you believe you satisfied and
+anything you consciously deviated from.
+
+---
+
+# TEAM HANDOFF - copy this block to Agent 3 (redesign review and testing)
+
+Read `docs/DESIGN-BRIEF.md` on `codex/redesign-coordination` in full before
+starting. You review against it; acceptance criteria A1-A12 in section 10 are your
+checklist.
+
+## Your branch
+
+`codex/redesign-review`.
+
+## Your files
+
+`tests/**` - **additive only**. Do not delete, weaken, skip, or loosen an existing
+test to make the redesign pass. Plus `docs/REDESIGN-REVIEW.md` for your findings.
+
+**Do not edit `src/**` while Agent 2 is implementing.** If you find a defect, record
+it in `docs/REDESIGN-REVIEW.md` and report it; Agent 1 decides who fixes it. This
+split is deliberate - `tests/**` and `src/**` are disjoint, so the two branches
+merge without conflict.
+
+## What to write in `docs/REDESIGN-REVIEW.md`
+
+One row per acceptance criterion A1-A12 with: what you did, expected, actual, and
+pass / fail / not tested. A criterion you could not exercise is "not tested" with
+the reason, never a pass by inference.
+
+## The checks that actually matter
+
+1. **A5 and A6 are the trust checks.** A5: is the "not generative AI" disclosure
+   visible in the panel without scrolling? A6: ask the same question in the chat
+   panel and on the main page - same answer text, same status label, same status
+   colour. If the panel can drift from the page, the redesign has introduced a
+   truth defect.
+2. **A8: status must not be carried by colour alone.** Take a greyscale screenshot
+   and confirm a colour-blind passenger still reads "Verified against an official
+   source" rather than guessing from a border tint.
+3. **A3 and A9: geometry, measured not eyeballed.** At 320px width the bottom-left
+   launcher must not cover the primary Ask button, and there must be no horizontal
+   overflow at 320 / 375 / 768 / 1280 / 1440px. Read `document.documentElement.
+   scrollWidth` against `clientWidth` rather than trusting a screenshot.
+4. **A10: reduced motion.** Enable `prefers-reduced-motion: reduce` and confirm the
+   panel still opens, closes, and moves focus - only the animation is gone. A panel
+   that fails to open because its transition was disabled is a real failure mode.
+5. **A11: re-run the ten no-regress behaviours** in brief section 9, including the
+   `data-status` attribute, ambiguity, unsupported declines, `LH400`, and the 502
+   source-outage path.
+6. **A12: the 32 pre-existing tests must still pass** before your additions are
+   counted. Your new tests should cover the profile panel, the launcher, and the
+   disclosure.
+
+## Two review judgements worth making explicitly
+
+- **Is it actually distinctive, or just restyled?** The judging criterion is
+  technical execution. Generic dashboard styling with different colours still
+  fails section 2.2.
+- **Does the profile button tell the truth?** If it offers anything resembling
+  saved trips, settings, or an account, that is a fabricated feature and a defect
+  under this project's trust rules, not a nice-to-have.
+
+## When you are done
+
+Push `codex/redesign-review` with your tests and your review file, and report the
+A1-A12 verdicts plus anything you marked not tested and why.
+
+---
+
+# TEAM HANDOFF (original scope) - copy this block to Agents 2 and 3
 
 ## Airport
 
@@ -258,52 +458,42 @@ cannot edit the same opening-hours figure.
 Integration branch `main`. Agent 2 works on `codex/research`, Agent 3 on
 `codex/prototype`. Never force-push, never reset away work, never commit secrets.
 
+> **Superseded for the redesign.** Both of those branches are merged. Ownership,
+> branch names, and the answering of "is this AI?" are now governed by
+> `docs/DESIGN-BRIEF.md` and H-009 above. Where this original block and the brief
+> disagree, the brief wins.
+
 ## Technical constraints and setup
 
 Node.js >= 20.11.0. **Zero dependencies** - nothing to install, no accounts, no API
 keys.
 
 ```bash
-node server.js      # http://localhost:4173
-node --test tests/  # 30 tests
+node server.js                    # http://localhost:4173
+node --test "tests/*.test.js"     # 32 tests
 ```
 
 Windows: `npm` may fail under the PowerShell execution policy because `npm.ps1`
 cannot load. Use `cmd /c "npm.cmd start"` or call `node` directly.
 
-Current state: **30 tests pass**; browser checks documented in `README.md`; two
+Current state: **32 tests pass**; browser checks documented in `README.md`; two
 invented claims were found by testing and removed (H-005).
 
 ## Current blocker
 
-The shared repository is empty and this environment has no GitHub credentials, so
-nothing is pushed yet. See "Publishing" below.
+None. `main` is pushed and `028e37d` is on `origin/main`. This block is retained
+as the original record; see H-008 for the resolution.
 
 ---
 
-# Publishing (action required by the user)
+# Publishing (historical record - completed)
 
-The repository is empty and this environment has no GitHub credentials. The full
-project is already **committed** locally on `main`, so only one authenticated push
-is needed.
+This section was written when the repository was believed to be empty and the
+environment believed to lack credentials. Both were later found to be wrong: the
+branches had been pushed by the agents, and `git push origin main` succeeded from
+this environment. It is kept so the audit trail is intact, not as an instruction.
 
-```bash
-cd <this project folder>
-
-# Already committed locally on main - just push it.
-# Authenticate once, using a credential helper or a PAT you supply yourself.
-# Do not paste a token into a chat message.
-git push -u origin main
-```
-
-If you ever need to rebuild the commit from scratch:
-
-```bash
-git add .
-git commit -m "Add FRA passenger prototype and coordination files"
-```
-
-Create the two agent branches from `main` once it is pushed:
+Once `main` was published, the two agent branches were created as planned:
 
 ```bash
 git branch codex/research
@@ -311,8 +501,6 @@ git branch codex/prototype
 git push -u origin codex/research codex/prototype
 ```
 
-Then tell Agents 2 and 3 to `git fetch` and work on their branches.
+For the redesign, the equivalents are `codex/redesign-coordination` (Agent 1),
+`codex/redesign-ui` (Agent 2), and `codex/redesign-review` (Agent 3).
 
-If you would prefer a different layout - for example the prototype at the
-repository root versus under `prototype/` - say so before publishing, because
-moving it afterwards churns every path in the documentation.

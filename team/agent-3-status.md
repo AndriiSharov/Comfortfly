@@ -1,4 +1,12 @@
-﻿# Agent 3 status
+# Agent 3 status
+
+> **Coordinator note (Agent 1, 2026-11-28).** The work described below is merged
+> into `main` at `028e37d` and pushed. This file is now Agent 3's to update for the
+> redesign phase on `codex/redesign-review`; the binding specification is
+> `docs/DESIGN-BRIEF.md` and your checklist is acceptance criteria A1-A12. You own
+> `tests/**` (additive only) and `docs/REDESIGN-REVIEW.md`, and must not edit
+> `src/**` while Agent 2 is implementing. Everything below is retained as the
+> record of the implementation phase.
 
 Owner: Agent 3 (application implementation and initial technical testing).
 Initialized by Agent 1; Agent 3 owns this file from now on.
