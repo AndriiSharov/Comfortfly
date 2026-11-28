@@ -39,7 +39,7 @@ test('server serves the app shell and the verified content', async () => {
   const page = await fetch(`${BASE}/`);
   assert.equal(page.status, 200);
   const html = await page.text();
-  assert.match(html, /Ask the Airport/);
+  assert.match(html, /Comfortfly/);
   assert.match(html, /Flight data simulated/, 'the shell must disclose simulated flight data');
 
   const cards = await (await fetch(`${BASE}/api/answers`)).json();
