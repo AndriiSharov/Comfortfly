@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask the Airport - Frankfurt (FRA)</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#question-input">Skip to the question box</a>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">FRA</span>
+      <div>
+        <h1>Ask the Airport</h1>
+        <p class="tagline">Frankfurt Airport &middot; answers with sources, and honest gaps</p>
+      </div>
+    </div>
+    <p class="build-note">
+      <span class="pill pill-static">Static official sources</span>
+      <span class="pill pill-sim">Flight data simulated</span>
+    </p>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <section class="ask" aria-labelledby="ask-label">
+    <label id="ask-label" for="question-input">What do you need to know right now?</label>
+    <form id="ask-form" class="ask-row" autocomplete="off">
+      <input id="question-input" name="question" type="text" list="suggestions"
+             placeholder="e.g. Where is the pharmacy in Terminal 1?" aria-describedby="ask-hint">
+      <button type="submit" id="ask-submit">Ask</button>
+    </form>
+    <datalist id="suggestions"></datalist>
+    <p id="ask-hint" class="hint">
+      <span id="topic-count">This demo answers a small set of sourced topics for Frankfurt Airport.</span>
+      It will tell you when it cannot answer instead of guessing.
+    </p>
+    <ul id="chips" class="chips" aria-label="Example questions"></ul>
+  </section>
+
+  <div id="live-region" class="live-region" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <section id="result" class="result" aria-label="Answer"></section>
+
+  <section id="flight-panel" class="flight-panel" aria-labelledby="flight-heading" hidden>
+    <h2 id="flight-heading">Flight board <span class="pill pill-sim">Simulated</span></h2>
+    <p class="sim-warning" id="sim-warning"></p>
+    <div class="fixture-picker" id="fixture-picker">
+      <label for="fixture-select">Choose a simulated situation</label>
+      <select id="fixture-select"></select>
+    </div>
+    <div id="flight-detail" class="flight-detail"></div>
+    <p class="verify-line">
+      Verify for real: <a id="official-board" href="#" rel="noopener noreferrer" target="_blank">official Fraport departures board</a>
+    </p>
+  </section>
+
+  <section id="coverage" class="coverage" aria-labelledby="coverage-heading">
+    <h2 id="coverage-heading">What this answers, and what it will not</h2>
+    <div class="coverage-grid">
+      <div>
+        <h3>Topics this demo covers</h3>
+        <ul id="supported-list"></ul>
+      </div>
+      <div>
+        <h3>Deliberately not answered</h3>
+        <ul id="unsupported-list"></ul>
+      </div>
+    </div>
+    <p class="build-note">
+      Every answer shows its source, the date a person checked it, and the date the publisher last
+      updated the page when that is published. See <code>docs/EVIDENCE-LEDGER.md</code>.
+    </p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>
+      Hackathon prototype for Challenge #6. Not affiliated with Fraport AG. Not production ready and
+      not validated with real passengers. No live data: flight cards are simulated.
+    </p>
+  </div>
+</footer>
+
+<script type="module" src="/app.js"></script>
+</body>
+</html>

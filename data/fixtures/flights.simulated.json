@@ -1,0 +1,90 @@
+{
+  "note": "Controlled fixtures. These are SIMULATED and exist only to demonstrate the interface's handling of missing, conflicting and failing data. They must never be presented as real flight information.",
+  "fixtures": [
+    {
+      "id": "FX-ON-TIME",
+      "simulated": true,
+      "flightNumber": "LH 100",
+      "airline": "Lufthansa",
+      "route": "Frankfurt (FRA) to Munich (MUC)",
+      "scheduledDeparture": "2026-11-28T14:05:00+01:00",
+      "terminal": "1",
+      "checkInArea": "Area A",
+      "gate": "A21",
+      "gateStatus": "assigned",
+      "boarding": "13:25",
+      "status": "on time",
+      "statusUpdated": "2026-11-28T12:20:00+01:00",
+      "demonstrates": "A complete simulated record, clearly labelled simulated."
+    },
+    {
+      "id": "FX-GATE-MISSING",
+      "simulated": true,
+      "flightNumber": "LH 100",
+      "airline": "Lufthansa",
+      "route": "Frankfurt (FRA) to Munich (MUC)",
+      "scheduledDeparture": "2026-11-28T14:05:00+01:00",
+      "terminal": "1",
+      "checkInArea": "Area A",
+      "gate": null,
+      "gateStatus": "not yet assigned",
+      "boarding": null,
+      "status": "on time",
+      "statusUpdated": "2026-11-28T12:20:00+01:00",
+      "demonstrates": "Missing gate and boarding time. UI must say 'not yet assigned' and must not invent a gate."
+    },
+    {
+      "id": "FX-CANCELLED",
+      "simulated": true,
+      "flightNumber": "LH 100",
+      "airline": "Lufthansa",
+      "route": "Frankfurt (FRA) to Munich (MUC)",
+      "scheduledDeparture": "2026-11-28T14:05:00+01:00",
+      "terminal": "1",
+      "checkInArea": "Area A",
+      "gate": null,
+      "gateStatus": "not applicable",
+      "boarding": null,
+      "status": "cancelled",
+      "statusUpdated": "2026-11-28T11:05:00+01:00",
+      "demonstrates": "Cancellation flow that hands over to the conditional passenger-rights answer."
+    },
+    {
+      "id": "FX-CONFLICT",
+      "simulated": true,
+      "flightNumber": "LH 100",
+      "airline": "Lufthansa",
+      "route": "Frankfurt (FRA) to Munich (MUC)",
+      "scheduledDeparture": "2026-11-28T14:05:00+01:00",
+      "terminal": "1",
+      "checkInArea": "Area A",
+      "gate": "A21",
+      "gateStatus": "conflicting",
+      "boarding": "13:25",
+      "status": "on time",
+      "statusUpdated": "2026-11-28T12:20:00+01:00",
+      "conflict": {
+        "field": "gate",
+        "values": ["A21", "B12"],
+        "explanation": "Two simulated sources disagree about the gate. The UI must show both and refuse to pick one."
+      },
+      "demonstrates": "Conflicting data. UI must surface both values and tell the passenger to check the official board."
+    },
+    {
+      "id": "FX-STALE",
+      "simulated": true,
+      "flightNumber": "LH 100",
+      "airline": "Lufthansa",
+      "route": "Frankfurt (FRA) to Munich (MUC)",
+      "scheduledDeparture": "2026-11-28T14:05:00+01:00",
+      "terminal": "1",
+      "checkInArea": "Area A",
+      "gate": "A21",
+      "gateStatus": "assigned",
+      "boarding": "13:25",
+      "status": "on time",
+      "statusUpdated": "2026-11-28T08:00:00+01:00",
+      "demonstrates": "Stale data. UI must show the age of the update and warn that it may be outdated."
+    }
+  ]
+}

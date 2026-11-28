@@ -1,0 +1,67 @@
+{
+  "id": "pharmacy-locations",
+  "intent": "pharmacy",
+  "question": "Where can I find a pharmacy at Frankfurt Airport, and when is it open?",
+  "answer": "There are **three Metropolitan Pharmacy outlets**. Two are inside Terminal 1 and one is in The Squaire, the office building at the long-distance rail station. They have **different opening hours**, so which one you want depends on where you are and what time it is.",
+  "nextStep": "Compare the clock with the hours listed above and walk to the outlet that is open. If none of them is open, call the airport first-aid line on +49 69 690-44444 (24h) or ask at the nearest Service Point.",
+  "informationStatus": "verified",
+  "statusDetail": "Locations and hours are transcribed from the three current Fraport location pages, each last modified 2026-10-23. Hours were checked on 2026-11-28 and are regular weekly hours, not a live open/closed status. The Fraport location pages do not say which side of passport control each outlet sits on, so this prototype does not claim it.",
+  "variants": [
+    {
+      "label": "Terminal 1, Area Z, Level 3",
+      "detail": "Open daily 06:30-21:30. Phone +49 69 69525721.",
+      "location": { "terminal": "Terminal 1", "area": "Area Z", "level": "Level 3" }
+    },
+    {
+      "label": "Terminal 1, Area B, Level 2",
+      "detail": "Open daily 07:00-19:30. Phone +49 69 6958070.",
+      "location": { "terminal": "Terminal 1", "area": "Area B", "level": "Level 2" }
+    },
+    {
+      "label": "The Squaire (long-distance rail station building)",
+      "detail": "Mon-Fri 07:00-20:30, Sat 09:00-18:00, Sun 07:00-20:30. Phone +49 69 64357995. Outside the terminals.",
+      "location": { "terminal": "The Squaire", "area": "Long-distance rail station", "level": "Office building" }
+    }
+  ],
+  "conditions": [
+    "Whether an outlet is before or after passport control is not stated on its Fraport page. Check the airport map if that matters for your route.",
+    "Hours are the published regular weekly hours. Public holidays are not confirmed separately.",
+    "A pharmacy cannot tell you whether you are fit to fly, and this prototype does not give medical advice."
+  ],
+  "sources": [
+    {
+      "id": "fra-pharmacy-z",
+      "title": "Metropolitan Pharmacy - Terminal 1, Area Z, Level 3",
+      "publisher": "Fraport AG",
+      "url": "https://www.frankfurt-airport.com/en/locations/m/metropolitan-pharmacy-apotheke/metropolitan-pharmacy.html",
+      "dateChecked": "2026-11-28",
+      "sourceUpdated": "2026-10-23",
+      "sourceUpdatedBasis": "sitemap-lastmod"
+    },
+    {
+      "id": "fra-pharmacy-b",
+      "title": "Metropolitan Pharmacy - Terminal 1, Area B, Level 2",
+      "publisher": "Fraport AG",
+      "url": "https://www.frankfurt-airport.com/en/locations/m/metropolitan-pharmacy-apotheke/metropolitan-pharmacy-apotheke-1.html",
+      "dateChecked": "2026-11-28",
+      "sourceUpdated": "2026-10-23",
+      "sourceUpdatedBasis": "sitemap-lastmod"
+    },
+    {
+      "id": "fra-pharmacy-squaire",
+      "title": "Metropolitan Pharmacy - The Squaire",
+      "publisher": "Fraport AG",
+      "url": "https://www.frankfurt-airport.com/en/locations/m/metropolitan-pharmacy-apotheke/metropolitan-pharmacy-apotheke-2.html",
+      "dateChecked": "2026-11-28",
+      "sourceUpdated": "2026-10-23",
+      "sourceUpdatedBasis": "sitemap-lastmod"
+    }
+  ],
+  "dateChecked": "2026-11-28",
+  "verificationRoute": {
+    "label": "Airport map (Fraport)",
+    "url": "https://www.frankfurt-airport.com/en/at-the-airport/orientation/airport-map.html",
+    "note": "Use the official map to walk the last few hundred metres; terminal areas are not signposted the same way throughout."
+  },
+  "dataMode": "static-official"
+}

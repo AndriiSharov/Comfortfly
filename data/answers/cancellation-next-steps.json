@@ -1,0 +1,44 @@
+{
+  "id": "cancellation-next-steps",
+  "intent": "cancellation",
+  "question": "My flight has been cancelled. What should I do next, and what am I entitled to?",
+  "answer": "Deal with the **airline first, before you leave the airport**. For a cancelled flight departing the EU, EU rules give you a choice between **reimbursement, re-routing or a return flight**, plus **assistance at the airport**. Whether you are also owed **fixed compensation** depends on conditions below - this prototype cannot decide that for you.",
+  "nextStep": "1) Go to your airline's desk or service number and ask in writing for the choice between reimbursement and re-routing, and for assistance. 2) If you are rebooked to the next day, ask for hotel accommodation and transport to it. 3) Keep every receipt, boarding pass and the written notice. 4) If the airline refuses, use the German enforcement route (Luftfahrt-Bundesamt) linked below.",
+  "informationStatus": "verified",
+  "statusDetail": "The rights listed are taken from the European Commission's passenger-rights page, checked 2026-11-28. That page publishes no revision date, so its own freshness could not be confirmed. Entitlement always depends on your specific booking, so it is presented as conditional, never as a promise. This prototype does not assess your eligibility and does not give legal advice.",
+  "conditions": [
+    "The EU rules apply to flights departing from an EU airport with any airline, and to flights arriving in the EU from outside the EU operated by an EU airline.",
+    "Compensation for cancellation applies only if the airline informed you less than 14 days before the scheduled departure.",
+    "No compensation is due where the airline proves the cancellation was caused by extraordinary circumstances it could not have avoided even with all reasonable measures.",
+    "Compensation amounts differ by distance (EUR 250 / 400 / 600) and are not automatic - the airline assesses the case.",
+    "Assistance is limited to waiting for re-routing or a return flight, and an airline may in exceptional cases limit or decline it if it would cause further delay to other passengers.",
+    "Nothing here is legal advice, and this prototype does not assess your eligibility."
+  ],
+  "sources": [
+    {
+      "id": "eu-passenger-rights",
+      "title": "Air passenger rights",
+      "publisher": "European Commission (Your Europe)",
+      "url": "https://europa.eu/youreurope/citizens/travel/passenger-rights/air/index_en.htm",
+      "dateChecked": "2026-11-28",
+      "sourceUpdated": null,
+      "sourceUpdatedBasis": "unknown"
+    },
+    {
+      "id": "lba-passenger-rights",
+      "title": "Fluggastrechte - complaint and arbitration routes",
+      "publisher": "Luftfahrt-Bundesamt (German Federal Aviation Office)",
+      "url": "https://www.lba.de/DE/Fluggastrechte/Fluggastrechte_node.html",
+      "dateChecked": "2026-11-28",
+      "sourceUpdated": null,
+      "sourceUpdatedBasis": "unknown"
+    }
+  ],
+  "dateChecked": "2026-11-28",
+  "verificationRoute": {
+    "label": "Air passenger rights (European Commission)",
+    "url": "https://europa.eu/youreurope/citizens/travel/passenger-rights/air/index_en.htm",
+    "note": "Use this to check the current rule text yourself before making a claim."
+  },
+  "dataMode": "static-official"
+}

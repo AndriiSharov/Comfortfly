@@ -1,0 +1,172 @@
+# DEMO SCRIPT
+
+One coherent passenger situation, reproducible in about four minutes.
+
+## The passenger
+
+**Maya**, flying out of Frankfurt this afternoon, connection tight, and her flight
+has just been cancelled. She does not know FRA. She needs three things fast: which
+terminal she should be in, where the pharmacy is because she is out of a
+prescription, and what she can actually ask the airline for.
+
+## Before you start
+
+```bash
+node server.js
+```
+
+Open `http://localhost:4173`.
+
+Have these two pages open in other tabs so you can prove the citations are real
+rather than decorative:
+
+- the Fraport Metropolitan Pharmacy page
+- the European Commission air passenger rights page
+
+Both URLs appear in the app itself, so you can click through live.
+
+---
+
+## Step 1 - Frame the problem (15 s)
+
+> "Airports do not have an information problem. They have a *trust* problem. A
+> passenger standing in Terminal 1 cannot tell which of five screens, an app and a
+> website is current, and the wrong answer costs them a flight. This prototype's
+> design rule is: **when we are not sure, we say so and give you the official
+> route**."
+
+Point at the header. Note the two pills: **Static official sources** and **Flight
+data simulated**. Say plainly that flight data is simulated and why.
+
+---
+
+## Step 2 - The service question (45 s)
+
+Click the chip **"Where is the pharmacy in Terminal 1?"**
+
+Walk down the card in order:
+
+1. **Status pill** - "Verified against an official source", plus a sentence
+   explaining what that means.
+2. **Three outlets with different hours.** There is no single answer. Terminal 1
+   Area Z runs 06:30-21:30; Area B runs 07:00-19:30; The Squaire has different
+   hours again. *"The useful answer is a comparison, not a location."*
+3. **Conditions.** Read this one aloud:
+
+   > "Whether an outlet is before or after passport control is not stated on its
+   > Fraport page."
+
+   > "This is the honest part. The detail a connecting passenger most wants is not
+   > on the airport's own page, so we do not invent it. We tell you what we do not
+   > know and point you at the map."
+
+4. **Sources.** Three citations, each with *Checked 2026-11-28* and *Publisher
+   update 2026-10-23 (sitemap)*.
+
+**The source demonstration:** click one citation. It opens the real Fraport page.
+Read the hours off the page and match them to the card. Then explain the date
+discipline: *"That date is not when we looked at it. It is the sitemap's own
+`lastmod` - the publisher's claim about its own freshness. The date we checked and
+the date they updated are separate fields, because one is not the other."*
+
+---
+
+## Step 3 - The uncertainty state (90 s)
+
+This is the most important part of the demo.
+
+Type **"Is LH 400 on time?"**.
+
+Land the point:
+
+> "It refuses. Not because it is broken - because Fraport's departures board is
+> rendered client-side and there is no free machine-readable feed. So there was a
+> choice: scrape a JavaScript app and present whatever came out as fact, or say
+> 'we cannot'. We chose to say we cannot, and hand over the authoritative route."
+
+Point at: status **Not available**, "This prototype cannot show a live flight
+status, gate or boarding time", and the official board link.
+
+Now use the **"Choose a simulated situation"** selector.
+
+- **GATE-MISSING:** gate and boarding read "Not available / not yet assigned".
+  > "A blank gate is the single most misread state at an airport. It means the gate
+  > is not assigned yet. It does not mean the flight is cancelled. The card says
+  > that explicitly."
+
+- **CONFLICT:** the gate reads "A21 / B12".
+  > "Two sources disagree. Watch what it does: it shows both, names the
+  > disagreement, and refuses to choose. A confident wrong gate is worse than an
+  > honest conflict."
+
+- **STALE:** the record is 331 minutes old.
+  > "The freshness limit is declared as 120 minutes, so it flags itself as possibly
+  > outdated and tells you how old the record is. Stale data that admits it is
+  > older is far more useful than stale data that pretends to be live."
+
+Say the label out loud once: **every one of these is simulated demo data**.
+
+---
+
+## Step 4 - The disruption question (45 s)
+
+Click **"My flight was cancelled, what do I do now?"**
+
+- The answer starts with the action, not the law: **"Deal with the airline first,
+  before you leave the airport."**
+- Then the conditional structure: reimbursement, re-routing or return, plus
+  assistance; compensation **only** if informed less than 14 days before departure,
+  and **not** where the airline proves extraordinary circumstances.
+
+Read the disclaimer aloud:
+
+> "'Nothing here is legal advice, and this prototype does not assess your
+> eligibility.'"
+
+> "This is where it would be easy and wrong to say 'you are owed 600 euros'. The
+> amounts exist in the conditions as a range - 250, 400, 600 by distance - but the
+> app never tells this passenger what she will get. It tells her what to ask for and
+> where to enforce it."
+
+Note the two sources: the European Commission, and the Luftfahrt-Bundesamt for the
+German complaint route. Note also that both say **"Publisher update date not
+stated"** - the app discloses that it could not confirm their freshness, rather
+than quietly borrowing today's date.
+
+---
+
+## Step 5 - The refusal (30 s)
+
+Type **"Do I need a visa for Germany?"**
+
+> "Declined, with a reason: entry rules depend on nationality, residence and
+> destination, and are decided by border authorities. It then gives the one next
+> step that always works - a staffed Service Point, with its hours and a source."
+
+If asked about ambiguity, type **"Is the pharmacy near the train station?"**
+
+> "This genuinely matches two topics equally well, so it refuses to pick and asks
+> which she meant. Ambiguity is surfaced, not averaged away."
+
+---
+
+## Step 6 - Close (20 s)
+
+> "Three things this prototype does that a chatbot does not. It cites a source you
+> can click. It separates *when we checked* from *when they updated*. And it knows
+> what it does not know - which at an airport is the most valuable feature of all."
+
+**Then state the limitations without being asked:** no live flight data; three of
+eleven cards rest on an archived page; no real passenger testing. Judges trust the
+demo more when the presenter volunteers the gaps.
+
+---
+
+## If something goes wrong
+
+| Symptom | Response |
+| --- | --- |
+| Port 4173 busy | `$env:PORT=4174; node server.js` |
+| Page loads but no answers | The API failed; reload. This is the designed decline path, not a crash. |
+| Fonts or layout look wrong | Browser zoom; check `http://localhost:4173` not a `file://` path |
+| A citation 404s | Say so and show the evidence ledger instead - do not improvise a claim |

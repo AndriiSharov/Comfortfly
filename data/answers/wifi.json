@@ -1,0 +1,31 @@
+{
+  "id": "wifi",
+  "intent": "wifi",
+  "question": "Is there free Wi-Fi at the airport?",
+  "answer": "Fraport's overview page says **free Wi-Fi is available to everyone at Frankfurt Airport, for as long and as often as you like, day and night**. If you have no device, it also mentions paid internet terminals at EUR 4.95 per hour.",
+  "nextStep": "Connect to the airport Wi-Fi network shown on the terminal signage. If you cannot get online, ask at the nearest Service Point.",
+  "informationStatus": "uncertain",
+  "statusDetail": "The claim comes from a Fraport page under /archiv/ last modified 2025-07-14, so it may be outdated. The network name and any captive-portal steps are not published on that page and are not stated here.",
+  "conditions": [
+    "The source is an archived page and was not replaced by a maintained page during this build, so the current terms are unconfirmed.",
+    "The EUR 4.95/hour internet terminal price is from the same archived page and may have changed."
+  ],
+  "sources": [
+    {
+      "id": "fra-archive-glance",
+      "title": "The Most Important Information at a Glance (archive page)",
+      "publisher": "Fraport AG",
+      "url": "https://www.frankfurt-airport.com/en/archiv/most-important-information-at-a-glance.html",
+      "dateChecked": "2026-11-28",
+      "sourceUpdated": "2025-07-14",
+      "sourceUpdatedBasis": "sitemap-lastmod"
+    }
+  ],
+  "dateChecked": "2026-11-28",
+  "verificationRoute": {
+    "label": "Service Point (Fraport)",
+    "url": "https://www.frankfurt-airport.com/en/locations/i/informationsschalter/service-point-t1.html",
+    "note": "Staffed daily 06:00-22:00 in Terminal 1, Area B, Level 2."
+  },
+  "dataMode": "static-official"
+}

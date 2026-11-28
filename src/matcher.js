@@ -1,0 +1,124 @@
+/**
+ * Deterministic question matcher.
+ *
+ * No model, no network, no randomness: identical input always produces
+ * identical output, which is what makes the decline and ambiguity paths
+ * testable. Pure ESM so the browser and `node --test` share one implementation.
+ */
+
+const WORD_WEIGHT = 1;
+const PHRASE_WEIGHT = 3;
+/** Two intents within this margin are treated as a genuine tie, not a ranking. */
+const AMBIGUITY_MARGIN = 0;
+
+const FLIGHT_NUMBER_PATTERN = /\b[a-z]{2}\s?\d{2,4}\b/;
+
+export function normalize(text) {
+  return ` ${String(text ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()} `;
+}
+
+function scoreIntent(intent, paddedQuery) {
+  let score = 0;
+  const matched = [];
+  for (const keyword of intent.keywords ?? []) {
+    const phrase = normalize(keyword).trim();
+    if (!phrase) continue;
+    const weight = phrase.includes(' ') ? PHRASE_WEIGHT : WORD_WEIGHT;
+    if (paddedQuery.includes(` ${phrase} `)) {
+      score += weight;
+      matched.push(keyword);
+    }
+  }
+  return { intent, score, matched };
+}
+
+function rank(intents, paddedQuery) {
+  return intents
+    .map((intent) => scoreIntent(intent, paddedQuery))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || a.intent.id.localeCompare(b.intent.id));
+}
+
+function describe(entry) {
+  return { id: entry.intent.id, label: entry.intent.label, matched: entry.matched };
+}
+
+/**
+ * @param {string} question raw passenger wording
+ * @param {{intents: Array}} intentTable parsed data/intents.json
+ * @returns {{kind:'answer'|'ambiguous'|'unsupported'|'out-of-scope'|'no-match', ...}}
+ */
+export function matchQuestion(question, intentTable) {
+  const paddedQuery = normalize(question);
+  const all = intentTable.intents ?? [];
+  const supported = all.filter((intent) => intent.supported);
+  const unsupported = all.filter((intent) => !intent.supported);
+
+  if (paddedQuery.trim() === '') {
+    return { kind: 'no-match', question, reason: 'empty-question' };
+  }
+
+  const supportedRanked = rank(supported, paddedQuery);
+  const unsupportedRanked = rank(unsupported, paddedQuery);
+
+  const flightNumber = paddedQuery.match(FLIGHT_NUMBER_PATTERN);
+  const flightIntent = supportedRanked.find((entry) => entry.intent.id === 'flight-status');
+  if (flightNumber && flightIntent) {
+    flightIntent.score += PHRASE_WEIGHT;
+    flightIntent.matched.push(`flight number ${flightNumber[0].toUpperCase()}`);
+    supportedRanked.sort((a, b) => b.score - a.score);
+  }
+
+  const bestSupported = supportedRanked[0];
+  const bestUnsupported = unsupportedRanked[0];
+
+  // An out-of-scope topic only wins when it is at least as strong as any
+  // in-scope hit, so "pharmacy for my symptoms" still reaches the pharmacy.
+  if (bestUnsupported && (!bestSupported || bestUnsupported.score >= bestSupported.score)) {
+    return {
+      kind: 'out-of-scope',
+      question,
+      intentId: bestUnsupported.intent.id,
+      label: bestUnsupported.intent.label,
+      reason: bestUnsupported.intent.reason,
+      matched: bestUnsupported.matched,
+    };
+  }
+
+  if (!bestSupported) {
+    return { kind: 'no-match', question, reason: 'no-intent-matched' };
+  }
+
+  const runnerUp = supportedRanked[1];
+  if (runnerUp && bestSupported.score - runnerUp.score <= AMBIGUITY_MARGIN) {
+    const clash = bestSupported.intent.id.localeCompare(runnerUp.intent.id) > 0;
+    const [first, second] = clash ? [runnerUp, bestSupported] : [bestSupported, runnerUp];
+    return {
+      kind: 'ambiguous',
+      question,
+      candidates: [describe(first), describe(second)],
+      matched: bestSupported.matched,
+    };
+  }
+
+  return {
+    kind: 'answer',
+    question,
+    intentId: bestSupported.intent.id,
+    answerId: bestSupported.intent.answerId,
+    label: bestSupported.intent.label,
+    matched: bestSupported.matched,
+    score: bestSupported.score,
+  };
+}
+
+/** Example questions used for the empty state and for decline fallbacks. */
+export function suggestions(intentTable, limit = 6) {
+  return (intentTable.intents ?? [])
+    .filter((intent) => intent.supported && intent.exampleQuestions?.length)
+    .slice(0, limit)
+    .map((intent) => ({ intentId: intent.id, text: intent.exampleQuestions[0] }));
+}

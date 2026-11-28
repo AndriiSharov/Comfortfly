@@ -1,0 +1,42 @@
+{
+  "id": "flight-status",
+  "intent": "flight-status",
+  "question": "Is my flight on time, and which gate and boarding time does it use?",
+  "answer": "This prototype **cannot show a live flight status, gate or boarding time**. It deliberately does not guess, because a wrong gate is worse than no answer. Gate and boarding times are also assigned late and change often, and the airport states that its board is without guarantee.",
+  "nextStep": "Check the official Fraport departures board for terminal, check-in, gate and status, and check your airline's app or the gate screens for boarding. If the board shows no gate yet, the gate has simply not been assigned - that is normal and not an error.",
+  "informationStatus": "unavailable",
+  "statusDetail": "The official board exists, but Fraport renders it client-side, so this prototype could not read live values and reproduces none. Any flight card you see in the demo is explicitly labelled simulated and is not a real flight.",
+  "variants": [
+    {
+      "label": "Official departures board",
+      "detail": "Fraport's own board, with terminal, check-in, gate and status columns.",
+      "recommended": true
+    },
+    {
+      "label": "Official arrivals board",
+      "detail": "For meeting someone or checking an inbound aircraft."
+    }
+  ],
+  "conditions": [
+    "A gate that is blank on the board means it has not been assigned yet. It does not mean the flight is cancelled.",
+    "Boarding usually closes before the published departure time. Your airline's boarding pass states the boarding time that applies to you."
+  ],
+  "sources": [
+    {
+      "id": "fra-departures",
+      "title": "Departures from Frankfurt Airport",
+      "publisher": "Fraport AG",
+      "url": "https://www.frankfurt-airport.com/en/flights-and-transfer/departures.html",
+      "dateChecked": "2026-11-28",
+      "sourceUpdated": "2026-10-06",
+      "sourceUpdatedBasis": "sitemap-lastmod"
+    }
+  ],
+  "dateChecked": "2026-11-28",
+  "verificationRoute": {
+    "label": "Official departures board (Fraport)",
+    "url": "https://www.frankfurt-airport.com/en/flights-and-transfer/departures.html",
+    "note": "This is the authoritative route. The prototype never replaces it."
+  },
+  "dataMode": "none"
+}
