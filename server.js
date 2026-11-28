@@ -61,6 +61,36 @@ async function readJson(relative) {
   return JSON.parse(await readFile(path.join(ROOT, relative), 'utf8'));
 }
 
+/**
+ * Collect every place record, in id order, plus the coordinate planes they use.
+ *
+ * `data/places/` is written by Agent 3 and may not exist yet, or may be empty
+ * while the first places are still being researched. An absent directory is a
+ * legitimate "no places yet", not an error: the map must load and say the guide
+ * is empty rather than the whole route failing.
+ */
+async function loadPlaces() {
+  const dir = path.join(ROOT, 'data', 'places');
+  let files = [];
+  try {
+    files = (await readdir(dir)).filter((f) => f.endsWith('.json')).sort();
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+
+  const places = [];
+  for (const file of files) {
+    const parsed = JSON.parse(await readFile(path.join(dir, file), 'utf8'));
+    for (const place of Array.isArray(parsed) ? parsed : parsed.places ?? [parsed]) {
+      places.push(place);
+    }
+  }
+  places.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+
+  const planes = (await readJson('data/map/planes.json')).planes;
+  return { planes, places };
+}
+
 function sendJson(res, status, body) {
   const payload = JSON.stringify(body);
   res.writeHead(status, {
@@ -91,6 +121,17 @@ const server = createServer(async (req, res) => {
     }
     if (route === '/api/sources') {
       sendJson(res, 200, await readJson('data/sources.json'));
+      return;
+    }
+    if (route === '/api/places') {
+      const { planes, places } = await loadPlaces();
+      sendJson(res, 200, {
+        planes,
+        places,
+        dateChecked: '2026-11-28',
+        notice:
+          'Positions are offsets on a schematic drawn by Comfortfly from the official map. Not to scale. The official map is authoritative.',
+      });
       return;
     }
     if (route === '/api/flights') {

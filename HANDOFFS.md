@@ -971,3 +971,87 @@ than the suite here. If a DOM harness is ever added, convert these.
 - Flight provider remains the **labelled 40-row demo**, unchanged by this round.
   The paid integration stays **paused**; `codex/frankfurt-live` (`50594ac`) is
   still unmerged and still has never made a real provider request.
+## Round 10 - Map phase opened: contract, base and handoff (2026-11-28)
+
+**Scope: Terminal 1, Levels 1 and 2 only.** First release. Nothing else.
+
+Full handoff for Agents 2 and 3: **`docs/map/HANDOFF.md`**. Read that, not this
+summary. Base is the tip of `origin/main` at the time you read it - the commit that
+added that file. `1cdce37` is *older* than the contract and must not be used as a base.
+
+### Branches and ownership
+
+| Owner | Branch | Files |
+| --- | --- | --- |
+| Agent 1 | `codex/map-coordination` | `src/index.html`, `src/app.js`, `src/styles.css`, `server.js`, `data/schema/*.json`, `data/map/*.json`, `docs/map/**`, shell/integration tests |
+| Agent 2 | `codex/map-ui` | `src/map.js`, `src/map.css` - new files only |
+| Agent 3 | `codex/map-data` | `data/places/*.json` - new files only; `research/map-*.md` |
+
+`src/app.js` and `src/styles.css` are Agent 1's alone this round. Agent 2 gets
+`src/map.css` so the two agents never touch one stylesheet, and `src/map.js` so they
+never touch the app entry point.
+
+### What I added
+
+| File | What it is |
+| --- | --- |
+| `data/schema/place.schema.json` | The place record. Required: `id`, `name`, `category`, `terminal`, `floor`, `positionPrecision`, `sources`, `dateChecked`. Closed 16-value `category` enum. |
+| `data/map/planes.json` | The two coordinate planes, plus how they were measured and the drift evidence. |
+| `data/map/gates.t1.json` | 41 verified gate pins - 7 on Level 1, 34 on Level 2 - with an explicit caveat that this is **not** complete coverage. |
+| `data/schema/answer.schema.json` (modified) | New optional `placeIds` array. Drives "Show on map". |
+| `server.js` (modified) | `GET /api/places` returns `{planes, places, dateChecked, notice}`. Returns 200 with an empty `places` array when `data/places/` does not exist yet. |
+| `tests/server.test.js` (modified) | One new test holding the route to the contract in both directions. Proven to fail on bad data - see below. |
+
+### Verified in a browser, not assumed
+
+| Claim | Result |
+| --- | --- |
+| `?a=t1&lv=1` / `?a=t1&lv=2` | Terminal 1, Levels 1 and 2 |
+| `?a=t2&lv=2` | **Silently rewritten to `a=t1`.** Terminal 2 has no floor plan on the official map. |
+| T1 levels offered | 0, 1, 2, 3, 4 - Level 4 draws nothing |
+| Fraport POI API | **HTTP 401.** Not usable, not circumvented. |
+| `?poi=<slug>` | Works, and forces the correct floor |
+| Pin stability | Re-measured at 1600x1000, 1200x800 and 1024x768: **0 px drift** |
+
+The official map's `poi=` slug is the last path segment of Fraport's own locations
+page. Confirmed on two independent places, so most links are derivable without a
+lookup. A wrong slug falls back to the plain map, so it fails soft rather than lying.
+
+**The user-supplied screenshot labelled "Terminal 2" does not match the live map.**
+A `t2` URL is thrown away and Terminal 1 is shown. Nothing in Terminal 2 is in scope.
+
+### New test, and proof it is not vacuous
+
+`the places route returns the map contract even before any place exists` asserts
+`places` and `planes` are always arrays, that the not-to-scale notice travels with the
+data, that places come back sorted, that every place references a plane the response
+actually ships, and - the reliability rule - that a place **with** coordinates is
+marked `verified-pin` while a place **without** coordinates never claims one.
+
+I proved it bites rather than restating the implementation. Injecting a record with
+coordinates but `positionPrecision: "area-only"` failed with *"probe-bad has
+coordinates, so it must be marked verified-pin"*. Injecting `position: null` with
+`positionPrecision: "verified-pin"` failed with *"probe-bad has no coordinates, so it
+must not claim a verified pin"*. Both probe records were then deleted; `data/places/`
+does not exist on this commit.
+
+Full suite: **167 pass, 0 fail, 0 skipped, 0 todo** (166 before this round).
+
+### Deliberately not done in this commit
+
+The Map **tab**, the `<link>` for `/map.css`, the dynamic import of `/map.js` and
+`openPlace()` are all absent on purpose. Mounting a tab whose module does not exist yet
+would put a fourth tab on screen that does nothing, and the whole point of the
+`import().catch(() => null)` pattern is that the shell never depends on a module that
+may not load. Agent 1 adds the tab when Agent 2's module exists to mount.
+
+### Still pending
+
+- **Visual approval needs a human.** No agent in this team can view images. Every
+  visual claim in this round is geometry or computed style, never a judgement about how
+  it looks.
+- The map drawing will be **our own schematic**, not Fraport's plan: there is no licence
+  to embed their floor-plan images or tiles. The required on-screen disclaimer is
+  specified in `docs/map/HANDOFF.md`.
+- Flight provider unchanged: still the labelled 40-row demo, still 0 real FRA rows
+  fetched, paid integration still **paused**.

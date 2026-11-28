@@ -58,6 +58,11 @@
         "landmark": { "type": "string" }
       }
     },
+    "placeIds": {
+      "type": "array",
+      "description": "Map places this answer can point at, by stable id from data/places/*.json. Drives the 'Show on map' control. Empty or absent means no control is shown at all; more than one means the passenger chooses. Ids must not be derived from the display name, so renaming a place cannot break a saved answer.",
+      "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }
+    },
     "variants": {
       "type": "array",
       "description": "Branching guidance, e.g. one location per terminal. At most one variant may be flagged recommended.",

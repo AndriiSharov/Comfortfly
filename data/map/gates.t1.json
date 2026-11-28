@@ -1,0 +1,63 @@
+{
+  "description": "Verified gate pins on the two in-scope Terminal 1 floor plans. Owner: Agent 1; may be extended by Agent 3 from the same official source. Every entry was read from map.frankfurt-airport.com and re-measured at a second window size with no drift.",
+  "terminal": "Terminal 1",
+  "category": "gate",
+  "coordinatePlane": {"level1": "fra-t1-l1-2026-11-28", "level2": "fra-t1-l2-2026-11-28"},
+  "source": {
+    "id": "fra-map-t1",
+    "title": "Airport map, Terminal 1",
+    "publisher": "Fraport AG / infsoft",
+    "url": "https://map.frankfurt-airport.com/?v=map&a=t1",
+    "dateChecked": "2026-11-28",
+    "sourceUpdated": null
+  },
+  "gates": {
+    "Level 1": [
+      {"code": "A7", "x": -537, "y": -132},
+      {"code": "A9", "x": -623, "y": -99},
+      {"code": "B14", "x": 42, "y": -248},
+      {"code": "B55", "x": 1, "y": -99},
+      {"code": "B56", "x": 13, "y": -70},
+      {"code": "B61", "x": 52, "y": -220},
+      {"code": "B62", "x": 66, "y": -183}
+    ],
+    "Level 2": [
+      {"code": "A2", "x": -332, "y": -231},
+      {"code": "A11", "x": -466, "y": -115},
+      {"code": "A13", "x": -506, "y": -27},
+      {"code": "A14", "x": -571, "y": 24},
+      {"code": "A15", "x": -546, "y": 60},
+      {"code": "A16", "x": -611, "y": 112},
+      {"code": "A17", "x": -586, "y": 147},
+      {"code": "A18", "x": -651, "y": 199},
+      {"code": "A19", "x": -626, "y": 235},
+      {"code": "A20", "x": -691, "y": 287},
+      {"code": "A21", "x": -666, "y": 322},
+      {"code": "A22", "x": -738, "y": 393},
+      {"code": "A23", "x": -713, "y": 421},
+      {"code": "A24", "x": -776, "y": 476},
+      {"code": "A25", "x": -751, "y": 505},
+      {"code": "B1", "x": 17, "y": -155},
+      {"code": "B10", "x": -128, "y": -118},
+      {"code": "B12", "x": -113, "y": -84},
+      {"code": "B13", "x": -102, "y": -55},
+      {"code": "B19", "x": -91, "y": 12},
+      {"code": "B22", "x": -149, "y": 112},
+      {"code": "B23", "x": -129, "y": 195},
+      {"code": "B25", "x": -237, "y": 268},
+      {"code": "B26", "x": -233, "y": 308},
+      {"code": "B28", "x": -163, "y": 302},
+      {"code": "B30", "x": 65, "y": 51},
+      {"code": "B33", "x": -22, "y": 84},
+      {"code": "B41", "x": 167, "y": -12},
+      {"code": "B42", "x": 195, "y": 51},
+      {"code": "B44", "x": 349, "y": 51},
+      {"code": "B45", "x": 372, "y": 84},
+      {"code": "B46", "x": 355, "y": 121},
+      {"code": "B48", "x": 282, "y": 105},
+      {"code": "C13", "x": 741, "y": -207}
+    ]
+  },
+  "gateCounts": {"Level 1": 7, "Level 2": 34, "total": 41},
+  "gateCoverageCaveat": "This is what the public map drew at its default zoom on 2026-11-28, not a complete gate list for Terminal 1. Terminal 1 has more gates than this, and the map draws fewer pins as the window narrows. Callers must not describe these counts as complete coverage."
+}

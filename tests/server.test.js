@@ -87,6 +87,38 @@ test('unsupported HTTP methods and unknown routes are rejected', async () => {
   assert.equal(missing.status, 404);
 });
 
+test('the places route returns the map contract even before any place exists', async () => {
+  await waitForServer();
+  const response = await fetch(`${BASE}/api/places`);
+  assert.equal(response.status, 200);
+
+  const body = await response.json();
+  assert.ok(Array.isArray(body.places), 'places must always be an array');
+  assert.ok(Array.isArray(body.planes), 'planes must always be an array');
+  assert.ok(body.planes.length > 0, 'the coordinate planes are owned by Agent 1 and always ship');
+  assert.match(body.notice, /not to scale/i, 'the schematic disclaimer must travel with the data');
+  assert.match(body.notice, /official map is authoritative/i);
+
+  // Agent 3 writes data/places/*.json. Until then the route must still answer
+  // 200 with an empty list rather than erroring, because a broken map route
+  // would take the whole Map tab down.
+  const ids = body.places.map((place) => place.id);
+  assert.deepEqual(ids, [...ids].sort(), 'places must arrive sorted by id');
+
+  const planeIds = new Set(body.planes.map((plane) => plane.id));
+  for (const place of body.places) {
+    assert.ok(planeIds.has(place.position?.plane ?? place.floorPlanVersion),
+      `${place.id} must reference a plane the response actually ships`);
+    if (place.position) {
+      assert.equal(place.positionPrecision, 'verified-pin',
+        `${place.id} has coordinates, so it must be marked verified-pin`);
+    } else {
+      assert.ok(['area-only', 'unknown'].includes(place.positionPrecision),
+        `${place.id} has no coordinates, so it must not claim a verified pin`);
+    }
+  }
+});
+
 test('flight adapter marks stale and missing-gate fixtures correctly', async () => {
   const body = await getFlights('simulated');
   const byId = new Map(body.flights.map((flight) => [flight.id, flight]));
