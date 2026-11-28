@@ -1,4 +1,4 @@
-import { matchQuestion, suggestions } from '/matcher.js';
+﻿import { matchQuestion, suggestions } from '/matcher.js';
 
 const state = { cards: new Map(), intents: null, flights: null, activeFixture: null };
 
@@ -58,6 +58,28 @@ const STATUS_HELP = {
   simulated: 'Invented demo data used only to show how the interface handles gaps.',
 };
 
+// Decline wording is shared verbatim by the main page and the chat panel so the
+// two surfaces can never drift apart.
+const DECLINE_TEXT = {
+  missingCard: {
+    title: 'That topic is listed but has no verified answer yet',
+    body: 'The prototype routes this question to an answer that was not loaded, so it shows nothing rather than a guess.',
+  },
+  ambiguous: {
+    title: 'That question could mean more than one thing',
+  },
+  ambiguousBody: (labels) => `Your wording matched ${labels} equally well, so the prototype will not pick for you. Which one did you mean?`,
+  outOfScopeTitle: (label) => `Not answered: ${label}`,
+  noMatch: {
+    title: 'This prototype does not have a verified answer for that',
+    body: 'Nothing matched a topic that has been checked against an official source. Rather than improvise, it stops here. Try one of the example questions, or ask a staffed Service Point.',
+  },
+};
+
+const CANCELLATION_HANDOFF = 'Related: this prototype also documents what care a delay triggers, using the same source.';
+
+const SERVICE_POINT_NEXT = 'The most reliable next step at the airport is a staffed Service Point in Terminal 1, Area B, Level 2, open daily 06:00-22:00.';
+
 function sourceList(sources) {
   return h('ul', { class: 'source-list' }, sources.map((source) => h('li', {},
     h('a', { href: source.url, target: '_blank', rel: 'noopener noreferrer', text: source.title }),
@@ -89,7 +111,7 @@ function focusResult() {
   target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
 }
 
-function renderAnswer(card) {
+function renderAnswer(card, options = {}) {
   const fragment = document.createDocumentFragment();
   const status = card.informationStatus;
 
@@ -124,30 +146,43 @@ function renderAnswer(card) {
       h('ul', { class: 'conditions' }, card.conditions.map((c) => h('li', { text: c })))));
   }
 
-  fragment.append(section('Sources',
-    sourceList(card.sources),
-    card.verificationRoute
-      ? h('p', { class: 'verify-line' },
-        h('span', { text: 'Verify yourself: ' }),
-        h('a', {
-          href: card.verificationRoute.url,
-          target: '_blank',
-          rel: 'noopener noreferrer',
-          text: card.verificationRoute.label,
-        }),
-        card.verificationRoute.note ? h('span', { class: 'verify-note', text: ` ${card.verificationRoute.note}` }) : null)
-      : null,
-  ));
+  const sourcesBody = [sourceList(card.sources)];
+  if (card.verificationRoute) {
+    sourcesBody.push(h('p', { class: 'verify-line' },
+      h('span', { text: 'Verify yourself: ' }),
+      h('a', {
+        href: card.verificationRoute.url,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        text: card.verificationRoute.label,
+      }),
+      card.verificationRoute.note ? h('span', { class: 'verify-note', text: ` ${card.verificationRoute.note}` }) : null));
+  }
+
+  if (options.collapseSources) {
+    // The chat keeps the same sources one click away instead of dropping them.
+    const toggle = h('button', { type: 'button', class: 'disclosure-toggle', 'aria-expanded': 'false', text: 'Show sources' });
+    const body = h('div', { hidden: true }, section('Sources', ...sourcesBody));
+    toggle.addEventListener('click', () => {
+      const willShow = body.hidden;
+      body.hidden = !willShow;
+      toggle.setAttribute('aria-expanded', String(willShow));
+      toggle.textContent = willShow ? 'Hide sources' : 'Show sources';
+    });
+    fragment.append(toggle, body);
+  } else {
+    fragment.append(section('Sources', ...sourcesBody));
+  }
 
   return fragment;
 }
 
-function showDecline({ title, body, extra }) {
-  result.replaceChildren(h('article', { class: 'decline-card' },
+function buildDecline({ title, body, extra }) {
+  return h('article', { class: 'decline-card' },
     h('h2', { text: title }),
     h('p', { text: body }),
     extra ?? null,
-    h('p', { class: 'decline-next', text: 'The most reliable next step at the airport is a staffed Service Point in Terminal 1, Area B, Level 2, open daily 06:00-22:00.' }),
+    h('p', { class: 'decline-next', text: SERVICE_POINT_NEXT }),
     h('p', { class: 'decline-source' },
       h('a', {
         href: 'https://www.frankfurt-airport.com/en/locations/i/informationsschalter/service-point-t1.html',
@@ -156,23 +191,41 @@ function showDecline({ title, body, extra }) {
         text: 'Fraport: Service Point, Terminal 1, Area B, Level 2',
       }),
       h('span', { class: 'publisher', text: ' - Fraport AG, checked 2026-11-28, page updated 2026-10-23' }),
-    ),
-  ));
+    ));
+}
+
+function showDecline(payload) {
+  result.replaceChildren(buildDecline(payload));
   el('flight-panel').hidden = true;
   focusResult();
+}
+
+function candidateButtons(onPick) {
+  return (match) => match.candidates.map((candidate) => {
+    const intent = state.intents.intents.find((i) => i.id === candidate.id);
+    const button = h('button', {
+      type: 'button',
+      class: 'chip',
+      text: intent?.exampleQuestions?.[0] ?? candidate.label,
+    });
+    button.addEventListener('click', () => onPick(button.textContent));
+    return button;
+  });
 }
 
 async function ask(question) {
   const match = matchQuestion(question, state.intents);
   live.textContent = '';
 
+  const pickExample = (text) => {
+    el('question-input').value = text;
+    ask(text);
+  };
+
   if (match.kind === 'answer') {
     const card = state.cards.get(match.answerId);
     if (!card) {
-      showDecline({
-        title: 'That topic is listed but has no verified answer yet',
-        body: 'The prototype routes this question to an answer that was not loaded, so it shows nothing rather than a guess.',
-      });
+      showDecline(DECLINE_TEXT.missingCard);
       return;
     }
     result.replaceChildren(renderAnswer(card));
@@ -183,28 +236,17 @@ async function ask(question) {
       el('flight-panel').hidden = true;
     }
     if (card.intent === 'cancellation') {
-      result.append(h('p', { class: 'handoff-note', text: 'Related: this prototype also documents what care a delay triggers, using the same source.' }));
+      result.append(h('p', { class: 'handoff-note', text: CANCELLATION_HANDOFF }));
     }
     focusResult();
     return;
   }
 
   if (match.kind === 'ambiguous') {
-    const links = match.candidates.map((candidate) => {
-      const intent = state.intents.intents.find((i) => i.id === candidate.id);
-      return h('button', {
-        type: 'button',
-        class: 'chip',
-        text: intent?.exampleQuestions?.[0] ?? candidate.label,
-      });
-    });
-    links.forEach((button, index) => button.addEventListener('click', () => {
-      el('question-input').value = button.textContent;
-      ask(button.textContent);
-    }));
+    const links = candidateButtons(pickExample)(match);
     showDecline({
-      title: 'That question could mean more than one thing',
-      body: `Your wording matched ${match.candidates.map((c) => `"${c.label}"`).join(' and ')} equally well, so the prototype will not pick for you. Which one did you mean?`,
+      title: DECLINE_TEXT.ambiguous.title,
+      body: DECLINE_TEXT.ambiguousBody(match.candidates.map((c) => `"${c.label}"`).join(' and ')),
       extra: h('div', { class: 'chips' }, links),
     });
     live.textContent = 'The question is ambiguous. Please choose one of the two options.';
@@ -213,17 +255,14 @@ async function ask(question) {
 
   if (match.kind === 'out-of-scope') {
     showDecline({
-      title: `Not answered: ${match.label}`,
+      title: DECLINE_TEXT.outOfScopeTitle(match.label),
       body: match.reason,
     });
     live.textContent = `This topic is out of scope: ${match.label}.`;
     return;
   }
 
-  showDecline({
-    title: 'This prototype does not have a verified answer for that',
-    body: 'Nothing matched a topic that has been checked against an official source. Rather than improvise, it stops here. Try one of the example questions, or ask a staffed Service Point.',
-  });
+  showDecline(DECLINE_TEXT.noMatch);
   live.textContent = 'No verified answer for that question.';
 }
 
@@ -349,6 +388,188 @@ function renderTopicCount(cards) {
     `This demo covers ${cards.length} sourced topics for Frankfurt Airport: ${parts.join(', ')}.`;
 }
 
+/* ---------- chat panel (same matcher, same cards, same wording) ---------- */
+
+const chatPanel = el('chat-panel');
+const chatLauncher = el('chat-launcher');
+const chatTranscript = el('chat-transcript');
+let chatOpen = false;
+let chatCloseTimer = null;
+
+function renderChatEmpty() {
+  const wrap = h('div', { class: 'chat-empty' },
+    h('p', { text: 'This chat answers from the same sourced topics as the page: airport services, flight status, cancellations, accessibility. It declines rather than guesses.' }),
+    h('p', { class: 'chat-empty-label', text: 'Try one:' }));
+  const chips = h('div', { class: 'chips' });
+  for (const suggestion of suggestions(state.intents, 3)) {
+    const button = h('button', { type: 'button', class: 'chip', text: suggestion.text });
+    button.addEventListener('click', () => chatAsk(suggestion.text));
+    chips.append(button);
+  }
+  wrap.append(chips);
+  return wrap;
+}
+
+async function chatAsk(question) {
+  const empty = chatTranscript.querySelector('.chat-empty');
+  if (empty) empty.remove();
+
+  const entry = h('div', { class: 'chat-entry' },
+    h('p', { class: 'chat-q', text: `You asked: ${question}` }));
+  chatTranscript.append(entry);
+
+  const pickExample = (text) => {
+    el('chat-input').value = text;
+    chatAsk(text);
+  };
+
+  try {
+    const match = matchQuestion(question, state.intents);
+
+    if (match.kind === 'answer') {
+      const card = state.cards.get(match.answerId);
+      if (!card) {
+        entry.append(buildDecline(DECLINE_TEXT.missingCard));
+      } else {
+        entry.append(renderAnswer(card, { collapseSources: true }));
+        if (card.intent === 'cancellation') {
+          entry.append(h('p', { class: 'handoff-note', text: CANCELLATION_HANDOFF }));
+        }
+        if (card.intent === 'flight-status') {
+          const boardButton = h('button', { type: 'button', class: 'link-button', text: 'Show the simulated flight board on the main page' });
+          boardButton.addEventListener('click', async () => {
+            closeChat(false);
+            await showFlightPanel();
+            const heading = el('flight-heading');
+            heading.setAttribute('tabindex', '-1');
+            heading.focus();
+          });
+          entry.append(boardButton);
+        }
+      }
+    } else if (match.kind === 'ambiguous') {
+      const links = candidateButtons(pickExample)(match);
+      entry.append(buildDecline({
+        title: DECLINE_TEXT.ambiguous.title,
+        body: DECLINE_TEXT.ambiguousBody(match.candidates.map((c) => `"${c.label}"`).join(' and ')),
+        extra: h('div', { class: 'chips' }, links),
+      }));
+    } else if (match.kind === 'out-of-scope') {
+      entry.append(buildDecline({
+        title: DECLINE_TEXT.outOfScopeTitle(match.label),
+        body: match.reason,
+      }));
+    } else {
+      entry.append(buildDecline(DECLINE_TEXT.noMatch));
+    }
+  } catch (error) {
+    entry.append(h('p', { class: 'chat-error', text: `Something went wrong while matching your question (${error.message}). Nothing was invented - try again or use the main page.` }));
+  }
+
+  chatTranscript.scrollTop = chatTranscript.scrollHeight;
+}
+
+function openChat() {
+  if (chatOpen) return;
+  clearTimeout(chatCloseTimer);
+  chatOpen = true;
+  chatPanel.hidden = false;
+  chatPanel.dataset.open = 'false';
+  // Force a layout so the closed transform is the computed starting point;
+  // otherwise the slide-in transition never runs from display:none.
+  void chatPanel.offsetWidth;
+  chatPanel.dataset.open = 'true';
+  chatLauncher.setAttribute('aria-expanded', 'true');
+  if (!chatTranscript.children.length) chatTranscript.append(renderChatEmpty());
+  el('chat-input').focus();
+}
+
+function closeChat(refocus = true) {
+  if (!chatOpen) return;
+  chatOpen = false;
+  chatPanel.dataset.open = 'false';
+  chatLauncher.setAttribute('aria-expanded', 'false');
+  chatCloseTimer = setTimeout(() => { chatPanel.hidden = true; }, 240);
+  if (refocus) chatLauncher.focus();
+}
+
+chatLauncher.addEventListener('click', () => {
+  if (chatOpen) closeChat();
+  else openChat();
+});
+el('chat-close').addEventListener('click', () => closeChat());
+el('chat-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const question = el('chat-input').value;
+  if (!question.trim()) return;
+  chatAsk(question);
+  el('chat-input').value = '';
+});
+
+// On phone widths the panel covers the viewport, so focus must not escape it.
+chatPanel.addEventListener('keydown', (event) => {
+  if (event.key !== 'Tab') return;
+  if (!window.matchMedia('(max-width: 34rem)').matches) return;
+  const focusables = chatPanel.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"])');
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+
+/* ---------- profile popover ---------- */
+
+const profileButton = el('profile-button');
+const profilePanel = el('profile-panel');
+let profileOpen = false;
+let profileCloseTimer = null;
+
+function openProfile() {
+  clearTimeout(profileCloseTimer);
+  profileOpen = true;
+  profilePanel.hidden = false;
+  profilePanel.dataset.open = 'false';
+  void profilePanel.offsetWidth;
+  profilePanel.dataset.open = 'true';
+  profileButton.setAttribute('aria-expanded', 'true');
+  profilePanel.focus();
+}
+
+function closeProfile(refocus = false) {
+  if (!profileOpen) return;
+  profileOpen = false;
+  profilePanel.dataset.open = 'false';
+  profileButton.setAttribute('aria-expanded', 'false');
+  profileCloseTimer = setTimeout(() => { profilePanel.hidden = true; }, 160);
+  if (refocus) profileButton.focus();
+}
+
+profileButton.addEventListener('click', () => {
+  if (profileOpen) closeProfile(true);
+  else openProfile();
+});
+
+document.addEventListener('click', (event) => {
+  if (!profileOpen) return;
+  if (profilePanel.contains(event.target) || profileButton.contains(event.target)) return;
+  closeProfile(false);
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  if (profileOpen) {
+    closeProfile(true);
+    return;
+  }
+  if (chatOpen) closeChat(true);
+});
+
 async function boot() {
   const [cardsResponse, intentsResponse] = await Promise.all([
     fetch('/api/answers'),
@@ -358,6 +579,7 @@ async function boot() {
   state.intents = await intentsResponse.json();
   for (const card of cards.cards) state.cards.set(card.id, card);
   renderTopicCount(cards.cards);
+  el('profile-topics').textContent = `Sourced topics: ${cards.cards.length}`;
 
   renderCoverage();
 
