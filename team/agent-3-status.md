@@ -705,3 +705,105 @@ nothing; that reading was discarded.)
 ## Test results
 
 Full suite: **111 tests, 111 pass, 0 fail, 0 skipped, 0 todo.**
+
+---
+
+# Round 7 - Saved answers (branch `codex/saved-answers`)
+
+Built from `origin/main` at `e733ee3`. Profile feature; no flight provider, no
+API key, no network writes.
+
+## The passenger story
+
+Someone reads the wheelchair-assistance guidance before leaving home and wants
+it back in one tap at the airport. So the thing stored is a **stable id**, never
+a copy of the answer. Every reopen resolves the id against the guidance
+currently loaded, which is why an edited answer shows its latest wording.
+
+## What changed
+
+- **`src/savedAnswers.js` (new, DOM-free).** `SAVED_KEY`, `isSaveable`,
+  `unsaveableReason`, `titleFor`, `readSaved`, `writeSaved`, `addSaved`,
+  `removeSaved`, `resolveSaved`. Pure functions, so the rules are unit-tested
+  without a browser. The key is `comfortfly.saved-answers.v1`, entirely separate
+  from `comfortfly.profile.v1`, so removing a saved answer can never touch a
+  name, photo or edit.
+- **`src/profile.js`.** Imports the module; adds `renderSavedAnswers()` inside
+  `render()` between the card and the storage note, plus `reopenSavedAnswer()`
+  and `removeSavedAnswer()`; exports `isAnswerSaved` and `toggleSavedAnswer`; and
+  accepts `getCard` / `renderAnswer` through `initProfile` so it never reaches
+  into another owner's state. Reopening renders through the same shared
+  renderer, so sources, the checked date and the uncertainty warning all come
+  back.
+- **`src/app.js`.** The save control sits **inside `renderAnswer`**, so Services,
+  Help and chat all get it from one implementation. The label toggles
+  `Save answer` <-> `Saved` with `aria-pressed`. `/savedAnswers.js` is loaded
+  with a guarded dynamic import, the same rule as `/profile.js`.
+- **`server.js`.** `/savedAnswers.js` added to `STATIC_FILES` in the same commit
+  as the file, which is what the startup audit checks.
+- **CSS** lives in the module's injected `<style>`, everything `.pf-` prefixed,
+  so the "no unscoped global styles" test still passes.
+
+## Eligibility rule
+
+`dataMode === 'static-official'`, plus an explicit `flight-status` intent guard
+so the exclusion cannot be lost if that card's `dataMode` is ever edited. This
+excludes the flight-status card, which is where gates and boarding times come
+from.
+
+## Browser journey (all verified)
+
+Saved in Services -> opened the same answer in chat and it already read
+**Saved** -> reloaded -> reopened from Profile with **all 4 sources and their
+2026-11-28 checked dates** -> closed -> removed -> reloaded -> still removed.
+After all of it, `comfortfly.saved-answers.v1` was `[]` and
+`comfortfly.profile.v1` had never been created by the feature.
+
+Also checked:
+
+- **Keyboard.** Enter saves and Space unsaves, both confirmed against storage.
+  Tab order in Profile: Back -> Edit profile -> each saved entry then its Remove
+  -> launcher. Enter on an entry opens it and moves focus to the article.
+  Escape closes Profile and returns focus to the Profile button.
+- **Back.** Returns to the tab we came from with focus on the Profile button,
+  checked from both Services and Help.
+- **Header avatar.** Added a name and a real JPEG through the edit form; the
+  header shows the photo, and the two storage keys stayed independent.
+- **Dedupe.** The same answer saved from Help then reopened in Services shows
+  **Saved** and produced no second entry.
+- **Removal propagates.** Removing from Profile flips the control in the answer
+  view back to "Save answer" with `aria-pressed="false"`.
+- **Flight status excluded.** "Is LH 400 on time?" renders no save control.
+- **Uncertain answers.** Wi-Fi reopens with its "Uncertain - check before
+  relying on it" status and reason.
+- **Two entries at once**, with short titles ("Pharmacy and medication",
+  "Free Wi-Fi", "Wheelchair and assistance").
+- 0 console errors, 0 page errors, 0 failed requests across the whole run.
+
+## One honesty fix made during verification
+
+Profile can render before the guidance has loaded. Stored ids then resolve to
+nothing, and the section would have said "No saved answers yet" - a false
+statement about the person's own data. It now distinguishes the two cases and
+says the saved answers could not be loaded yet.
+
+## Known gap
+
+The new route meant the server had to be restarted, and the browser reloaded, to
+pick it up; module caching keeps an already-open tab on the old view. Not a
+defect, just why both were done.
+
+## Not verified
+
+- **Visual quality of the screenshot.** This session still cannot view images,
+  so the capture is evidence the state rendered, not a review of how it looks.
+
+## Screenshot
+
+`docs/profile-saved/profile-saved-answers.png` - Profile with three saved
+answers, name and photo intact, header avatar present.
+
+## Test results
+
+Full suite: **142 tests, 142 pass, 0 fail, 0 skipped, 0 todo** (was 126).
+`tests/savedAnswers.test.js` adds 16.

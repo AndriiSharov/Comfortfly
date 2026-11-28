@@ -9,6 +9,12 @@ import { matchQuestion, suggestions } from '/matcher.js';
 const profileModule = await import('/profile.js').catch(() => null);
 const { initProfile, openProfile, closeProfile } = profileModule ?? {};
 
+// The save rules are a separate module with the same rule: load it dynamically
+// and degrade, because the board and every other button must survive it being
+// absent. Without it nothing is saveable, which is the honest default.
+const savedModule = await import('/savedAnswers.js').catch(() => null);
+const isSaveable = savedModule?.isSaveable ?? (() => false);
+
 const state = { cards: new Map(), intents: null, flights: null, activeFixture: null };
 
 const OFFICIAL_BOARD_URL = 'https://www.frankfurt-airport.com/en/flights-and-transfer/departures.html';
@@ -119,9 +125,54 @@ function focusResult(container) {
   target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
 }
 
+/**
+ * The "Save answer" control.
+ *
+ * Lives inside the shared renderer, so the identical control appears in
+ * Services, Help and chat without a second implementation. It is a toggle:
+ * pressing it once saves, pressing it again removes, and the label says which
+ * state the answer is in rather than which action pressing it would take -
+ * "Saved" is a statement, "Save answer" is the offer.
+ */
+function saveControl(card) {
+  const profile = profileModule;
+  // Saving is a Profile feature, so the control only exists when Profile does.
+  // Without the module the button would be a promise the app cannot keep.
+  if (!profile || typeof profile.toggleSavedAnswer !== 'function') return null;
+
+  const saved = typeof profile.isAnswerSaved === 'function' && profile.isAnswerSaved(card.id);
+  // The class is .pf- prefixed because the saved-answers feature, and the
+  // stylesheet that goes with it, are owned by the Profile module.
+  const button = h('button', {
+    type: 'button',
+    class: saved ? 'pf-save-answer is-saved' : 'pf-save-answer',
+    'aria-pressed': String(saved),
+    dataset: { saveAnswer: card.id },
+    text: saved ? 'Saved' : 'Save answer',
+  });
+
+  button.addEventListener('click', () => {
+    if (typeof profile.toggleSavedAnswer !== 'function') return;
+    const result = profile.toggleSavedAnswer(card);
+    if (result.changed) {
+      button.textContent = result.saved ? 'Saved' : 'Save answer';
+      button.setAttribute('aria-pressed', String(result.saved));
+      button.classList.toggle('is-saved', result.saved);
+    }
+    live.textContent = result.message;
+  });
+
+  return button;
+}
+
 function renderAnswer(card, options = {}) {
   const fragment = document.createDocumentFragment();
   const status = card.informationStatus;
+
+  // Flight status, gates and boarding times change too quickly to be worth
+  // keeping, so those answers offer no save control at all. `isSaveable` holds
+  // that rule; the renderer only asks.
+  const control = isSaveable(card) ? saveControl(card) : null;
 
   fragment.append(h('article', { class: 'answer-card', dataset: { status } },
     h('header', { class: 'card-head' },
@@ -133,6 +184,7 @@ function renderAnswer(card, options = {}) {
     ),
     h('p', { class: 'card-answer' }, richText(card.answer)),
     card.statusDetail ? h('p', { class: 'status-detail' }, h('strong', { text: 'Why this status: ' }), card.statusDetail) : null,
+    control ?? null,
   ));
 
   if (card.variants?.length) {
@@ -842,6 +894,11 @@ function restoreShellView(viewId) {
 initProfile?.({
   button: profileButton,
   panel: profilePanel,
+  // Saving is a Profile feature but the guidance and the renderer belong to the
+  // shell, so both are injected rather than reached for. The lookup resolves an
+  // id at open time, which is what makes an edited answer show its new wording.
+  getCard: (id) => state.cards.get(id),
+  renderAnswer: (card) => renderAnswer(card),
   onClose: (viewId) => {
     profileOpen = false;
     restoreShellView(viewId);

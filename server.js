@@ -14,6 +14,7 @@ const STATIC_FILES = {
   '/matcher.js': ['src/matcher.js', 'text/javascript; charset=utf-8'],
   '/profile.js': ['src/profile.js', 'text/javascript; charset=utf-8'],
   '/staff.js': ['src/staff.js', 'text/javascript; charset=utf-8'],
+  '/savedAnswers.js': ['src/savedAnswers.js', 'text/javascript; charset=utf-8'],
   '/styles.css': ['src/styles.css', 'text/css; charset=utf-8'],
 };
 

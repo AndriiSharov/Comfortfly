@@ -13,7 +13,24 @@
 //
 // No innerHTML anywhere: all text goes in as text nodes.
 
+// Saved answers are a separate concern with its own storage key and its own
+// pure rule set, so the logic lives in /savedAnswers.js and is unit-tested
+// without a browser. The Profile owns showing them; the shared answer
+// renderer in app.js owns the save control.
+import {
+  SAVED_KEY,
+  isSaveable,
+  titleFor,
+  readSaved,
+  writeSaved,
+  addSaved,
+  removeSaved,
+  resolveSaved,
+  unsaveableReason,
+} from '/savedAnswers.js';
+
 const STORAGE_KEY = 'comfortfly.profile.v1';
+
 
 /** Limits for an uploaded photo. Generous enough for a phone camera, small
  *  enough that localStorage (about 5 MB per origin) cannot be exhausted. */
@@ -193,6 +210,7 @@ function render() {
 
   inner.append(renderHeading(titleEl));
   inner.append(renderCard());
+  inner.append(renderSavedAnswers());
   inner.append(renderStorageNote());
 
   for (const node of foreign) inner.append(node);
@@ -495,6 +513,239 @@ function renderScopeNote() {
   return note;
 }
 
+/* ---------------------------------------------------------- saved answers */
+
+/**
+ * Saved answer ids, resolved against the guidance currently loaded.
+ *
+ * The renderer supplies the lookup: app.js already holds every card in
+ * `state.cards`. Looking the id up now - rather than caching the card at save
+ * time - is what makes an edited answer show its latest wording.
+ *
+ * @returns {Array<{id: string, card: object}>}
+ */
+function savedEntries() {
+  const ids = readSaved(window.localStorage);
+  const getCard = typeof refs.getCard === 'function' ? refs.getCard : () => undefined;
+  return resolveSaved(ids, getCard);
+}
+
+/** The "Saved answers" section, or nothing at all when the lookup is missing. */
+function renderSavedAnswers() {
+  const section = document.createElement('section');
+  section.className = 'pf-saved';
+  section.id = 'profile-saved';
+  section.setAttribute('aria-labelledby', 'profile-saved-heading');
+
+  const heading = document.createElement('h3');
+  heading.className = 'pf-saved-heading';
+  heading.id = 'profile-saved-heading';
+  heading.textContent = 'Saved answers';
+  section.append(heading);
+
+  const entries = savedEntries();
+  if (!entries.length) {
+    const empty = document.createElement('p');
+    empty.className = 'pf-saved-empty';
+    // Two different situations, and they must not be confused. Nothing saved is
+    // an empty list. Something saved that cannot be resolved means the guidance
+    // has not loaded yet - telling the person "nothing saved" then would be a
+    // false statement about their own data.
+    const unresolved = readSaved(window.localStorage).length;
+    empty.textContent = unresolved
+      ? `${unresolved === 1 ? 'A saved answer' : `${unresolved} saved answers`} could not be loaded yet. Reopen Profile once the guidance has loaded.`
+      : 'No saved answers yet. Choose "Save answer" on any guidance page to keep it here.';
+    section.append(empty);
+    return section;
+  }
+
+  const list = document.createElement('ul');
+  list.className = 'pf-saved-list';
+  for (const { id, card } of entries) {
+    list.append(renderSavedItem(id, card));
+  }
+  section.append(list);
+
+  // Reopened guidance lands here. It starts empty and hidden, so the list stays
+  // scannable until someone actually asks to read a full answer.
+  const detail = document.createElement('div');
+  detail.className = 'pf-saved-detail';
+  detail.hidden = true;
+  section.append(detail);
+
+  return section;
+}
+
+/** Attribute-selector-safe id. Ids are ours and simple, but do not depend on it. */
+function cssEscape(value) {
+  if (typeof window.CSS?.escape === 'function') return window.CSS.escape(value);
+  return String(value).replace(/["\\]/g, '\\$&');
+}
+
+function renderSavedItem(id, card) {
+  const item = document.createElement('li');
+  item.className = 'pf-saved-item';
+  item.dataset.answerId = id;
+
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'pf-saved-open';
+  open.textContent = titleFor(card);
+
+  // The reopen target is described by the guidance itself, so the button says
+  // what status the answer carries before it is opened.
+  const status = document.createElement('span');
+  status.className = 'pf-saved-status';
+  status.textContent = `Saved guidance \u00b7 ${card.informationStatus ?? 'unverified'}`;
+
+  open.append(status);
+  open.addEventListener('click', () => reopenSavedAnswer(id));
+
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'pf-saved-remove';
+  remove.textContent = 'Remove';
+  remove.setAttribute('aria-label', `Remove saved answer: ${titleFor(card)}`);
+  remove.addEventListener('click', () => removeSavedAnswer(id));
+
+  item.append(open, remove);
+  return item;
+}
+
+/**
+ * Reopen one saved answer inside Profile.
+ *
+ * The full guidance is rendered by the shared renderer in app.js, so sources,
+ * the checked date and any uncertainty warning come with it. Nothing is
+ * summarised here: a summary is what the saved list is for, and it is the
+ * reason someone reopens the full text.
+ */
+function reopenSavedAnswer(id) {
+  const getCard = typeof refs.getCard === 'function' ? refs.getCard : () => undefined;
+  const card = getCard(id);
+  if (!card) {
+    // The answer is no longer part of the guidance this app ships. Say so
+    // instead of leaving a button that does nothing.
+    announce('That saved answer is no longer available. Remove it from the list.');
+    return;
+  }
+
+  const panel = refs.panel;
+  if (!panel) return;
+  const inner = panel.querySelector('.view-inner') || panel;
+  const host = inner.querySelector('.pf-saved-detail');
+  if (!host) return;
+
+  const render = refs.renderAnswer;
+  if (typeof render !== 'function') {
+    announce('The saved answer could not be opened.');
+    return;
+  }
+
+  host.replaceChildren();
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.className = 'pf-saved-close';
+  back.textContent = 'Close answer';
+  back.addEventListener('click', () => {
+    host.replaceChildren();
+    host.hidden = true;
+    delete host.dataset.openId;
+    const trigger = inner.querySelector(`.pf-saved-item[data-answer-id="${cssEscape(id)}"] .pf-saved-open`);
+    if (trigger) trigger.focus();
+  });
+
+  host.append(back, render(card));
+  host.hidden = false;
+  host.dataset.openId = id;
+  // Move focus to the reopened guidance so a keyboard user arrives with it.
+  const cardEl = host.querySelector('.answer-card') || back;
+  cardEl.setAttribute('tabindex', '-1');
+  cardEl.focus();
+  announce(`${titleFor(card)} opened.`);
+}
+
+/** Remove one entry. The row disappears; storage is rewritten without it. */
+function removeSavedAnswer(id) {
+  const ids = readSaved(window.localStorage);
+  const next = removeSaved(ids, id);
+  if (!writeSaved(window.localStorage, next)) {
+    announce('That saved answer could not be removed because this browser refused to store the change.');
+    return;
+  }
+  const title = titleFor((typeof refs.getCard === 'function' ? refs.getCard(id) : null) ?? { id });
+  render();
+  syncSaveControls();
+  // Focus lands on whatever is next in the list, so removing several in a row
+  // does not throw the keyboard user back to the top of the page.
+  const list = refs.panel && refs.panel.querySelector('.pf-saved-list');
+  const firstControl = list && list.querySelector('.pf-saved-open, .pf-saved-remove');
+  if (firstControl) firstControl.focus();
+  else if (refs.panel) {
+    const empty = refs.panel.querySelector('.pf-saved-empty');
+    if (empty) empty.scrollIntoView({ block: 'nearest' });
+  }
+  announce(`${title} removed from saved answers.`);
+}
+
+/* --- the API the shared answer renderer in app.js uses -------------------- */
+
+/** Is this answer already saved? Drives the "Saved" label. */
+export function isAnswerSaved(id) {
+  return readSaved(window.localStorage).includes(id);
+}
+
+/**
+ * Save or unsave one answer, returning the resulting state.
+ *
+ * @returns {{saved: boolean, changed: boolean, message: string}}
+ */
+export function toggleSavedAnswer(card) {
+  const id = card && card.id;
+  if (!id) return { saved: false, changed: false, message: 'That answer cannot be saved.' };
+
+  if (!isSaveable(card)) {
+    return {
+      saved: false,
+      changed: false,
+      message: unsaveableReason(card) ?? 'That answer cannot be saved.',
+    };
+  }
+
+  const ids = readSaved(window.localStorage);
+  const already = ids.includes(id);
+  const next = already ? removeSaved(ids, id) : addSaved(ids, id);
+
+  if (!writeSaved(window.localStorage, next)) {
+    return {
+      saved: already,
+      changed: false,
+      message: 'This browser would not let that be saved, so nothing changed.',
+    };
+  }
+
+  render();
+  return {
+    saved: !already,
+    changed: true,
+    message: already
+      ? 'Removed from saved answers.'
+      : 'Saved to your Profile, on this device.',
+  };
+}
+
+/** Refresh every save control on screen after a change made elsewhere. */
+function syncSaveControls() {
+  const buttons = document.querySelectorAll('[data-save-answer]');
+  for (const button of buttons) {
+    const id = button.dataset.saveAnswer;
+    const saved = readSaved(window.localStorage).includes(id);
+    button.textContent = saved ? 'Saved' : 'Save answer';
+    button.setAttribute('aria-pressed', String(saved));
+    button.classList.toggle('is-saved', saved);
+  }
+}
+
 /* ------------------------------------------------------------------- editing */
 
 function startEditing() {
@@ -731,12 +982,16 @@ function restorePreviousView(viewId) {
 
 /* ------------------------------------------------------------------- wiring */
 
-export function initProfile({ button, panel, back, previousView, onClose } = {}) {
+export function initProfile({ button, panel, back, previousView, onClose, getCard, renderAnswer } = {}) {
   refs = {
     button: button || document.getElementById('profile-button'),
     panel: panel || document.getElementById('profile-panel'),
     back: back || document.getElementById('profile-back'),
     onClose: onClose || null,
+    // Supplied by app.js: the card lookup and the one shared answer renderer.
+    // Injectable so this module never reaches into another owner's state.
+    getCard: typeof getCard === 'function' ? getCard : null,
+    renderAnswer: typeof renderAnswer === 'function' ? renderAnswer : null,
   };
   if (typeof previousView === 'string') state.previousView = previousView;
 
@@ -879,6 +1134,92 @@ function injectStyles() {
 }
 .pf-scope-note { font-size: 14px; color: var(--ink-soft, #4a5b6d); }
 
+/* Saved answers: a short list of titles that reopen the full guidance. */
+.pf-saved {
+  margin: 0 0 18px;
+  padding: 18px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--line, #d3dce5);
+  border-radius: var(--radius, 8px);
+}
+.pf-saved-heading { margin: 0 0 10px; font-size: 18px; font-weight: 700; color: var(--navy, #10243a); }
+.pf-saved-empty { margin: 0; font-size: 15px; color: var(--ink-soft, #4a5b6d); }
+.pf-saved-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pf-saved-item {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 4px 0;
+  border-top: 1px solid var(--line, #d3dce5);
+}
+.pf-saved-item:first-child { border-top: 0; }
+.pf-saved-open, .pf-saved-remove, .pf-saved-close {
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--radius, 8px);
+  min-height: 44px;
+}
+.pf-saved-open {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 14px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--navy, #10243a);
+  background: var(--surface, #fff);
+  border: 2px solid var(--line, #d3dce5);
+}
+.pf-saved-open:hover { border-color: var(--teal, #006d68); }
+.pf-saved-status { font-size: 13px; font-weight: 400; color: var(--ink-soft, #4a5b6d); }
+.pf-saved-remove, .pf-saved-close {
+  flex: 0 0 auto;
+  padding: 8px 16px;
+  font-weight: 600;
+  color: var(--ink, #15283b);
+  background: var(--surface, #fff);
+  border: 2px solid var(--ink-soft, #4a5b6d);
+}
+.pf-saved-remove:hover, .pf-saved-close:hover { border-color: var(--navy, #10243a); }
+.pf-saved-open:focus-visible, .pf-saved-remove:focus-visible, .pf-saved-close:focus-visible {
+  outline: 3px solid var(--navy, #10243a);
+  outline-offset: 2px;
+}
+.pf-saved-detail { margin-top: 16px; }
+.pf-saved-detail .pf-saved-close { margin-bottom: 12px; }
+.pf-saved-detail .answer-card { margin: 0; }
+
+/* Someone arriving at the airport wants the guidance, not a re-read of the
+   list. When a saved answer is open, it is the only thing in this section that
+   needs to be reachable. */
+.pf-saved:has(.pf-saved-detail:not([hidden])) .pf-saved-list { display: none; }
+
+/* The save control the shared renderer adds to every eligible answer. */
+.pf-save-answer {
+  font: inherit;
+  min-height: 44px;
+  margin-top: 14px;
+  padding: 10px 18px;
+  border-radius: var(--radius, 8px);
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--teal, #006d68);
+  background: var(--surface, #fff);
+  border: 2px solid var(--teal, #006d68);
+}
+.pf-save-answer:hover { background: #eef6f5; }
+.pf-save-answer.is-saved {
+  color: #fff;
+  background: var(--teal, #006d68);
+  border-color: var(--teal, #006d68);
+}
+.pf-save-answer.is-saved:hover { background: #005a56; }
+.pf-save-answer:focus-visible { outline: 3px solid var(--navy, #10243a); outline-offset: 2px; }
+
 .pf-header-avatar {
   display: flex;
   align-items: center;
@@ -925,6 +1266,7 @@ function injectStyles() {
 /* Exported for tests: the parsing rules, without touching the DOM. */
 export const __internals = {
   STORAGE_KEY,
+  SAVED_KEY,
   MAX_SOURCE_BYTES,
   MAX_STORED_BYTES,
   AVATAR_EDGE,
