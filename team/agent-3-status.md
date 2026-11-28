@@ -372,3 +372,93 @@ fault. R-1 was found only by driving the browser - the suite was green at the ti
 3. Merge `codex/redesign-review` (`0848afc`) when you are satisfied - it is a
    fast-forward from `codex/redesign-coordination` with the UI branch merged in.
    **Nothing has been merged to `main` by me.**
+
+---
+
+# VISUAL PHASE (round 4) — Agent 3
+
+**Tested commit:** `8ecbaa56111f42d1fcc9f04b0dd46204465cfb63` (`codex/visual-ui`)
+**Review branch:** `codex/visual-review` @ `f1dae3e`, pushed. **`main` untouched at `d7bc017`.**
+**Full review:** `docs/VISUAL-REVIEW.md` · **Evidence:** `docs/visual-review-shots/` (8 PNGs)
+
+Baseline on the UI branch was **51/51 green**. With my new `tests/visual.test.js`
+(33 cases, no existing case modified) the suite is **84 tests, 79 pass, 5 fail**. The
+five failures are the defects below and are their acceptance test.
+
+## Round 4 did not repeat the round 3 base problem
+
+`8ecbaa56`'s parent is `d7bc017`, and `git merge-base --is-ancestor
+origin/codex/visual-coordination 8ecbaa56` returns true — the coordination brief
+**was** an ancestor this time. Merged with `--no-ff`, clean, 5 files.
+
+## Fixes needed before integration
+
+| | Defect | Owner |
+|---|---|---|
+| **S-1** | **Every demo flight renders "stale" (5/5).** Fixtures pin absolute `statusUpdated` instants (`2026-11-28T08:00/11:05/12:20+01:00`); "now" is 15:40, limit 120 min. Even the fixture labelled "a complete simulated record" is 261 min old — 2.2× the limit. The deliberate stale example is indistinguishable from normal and "On time" reads as untrustworthy on every row. Keep `FX-STALE` stale; regenerate the rest relative to load. **Also: `delayed` is unreachable — no fixture has `status: "delayed"`, so the board can never show a delay.** | Agent 1 |
+| **V12** | **24px horizontal overflow at 320px.** Two independent causes, bisected: `#question-input` computes `min-width: auto` (4px), `#fixture-select { min-width: 240px }` (20px). Both fixed → 0. **375/768/1280/1440 are clean.** | Agent 2 |
+| **Reduced motion** | The block sets `transition-duration: 0` — a **unitless zero, invalid CSS, silently dropped**. Verified: assigning `transitionDuration = '0'` yields an empty value. `animation` is nulled but the motion is a **transition**, so the full 220ms slide survives (measured `left` 1441→1009). Reads as fixed; is not. One unit fixes it: `0s`. | Agent 2 |
+| **V8 focus** | Profile **Back** restores the correct view but leaves focus on the **tab**, not `#profile-button` (`closeProfile(false)` + `switchView(previousView, true)`). Brief V8: "restored to the button." | Agent 2 |
+
+## Confirmed fixed
+
+**C-1 does not recur.** The verified card's left rule computes to
+`rgb(29,107,65)` = `--status-verified`, and the status selector is **more specific**
+than the generic `.answer-card` border, so the layout-round collision cannot come
+back. `V1–V7`, `V9` (height/keyboard/Escape/focus), `V10`, `V11` all pass. Console
+errors on load: **0**.
+
+## Task 3 finding that needs a decision, not a fix
+
+**The 65–75% requirement has two readings.** The panel is **70.0% of viewport
+*height*** at all five sizes — exactly inside spec, 25–28% clear above it. But its
+**width** is 29.2% at 1440 and 91.7% at 375. If §6.2 meant *width on desktop*, it
+fails. **Agent 1 to confirm the axis**; I will not guess.
+
+## Vision was unavailable — this is not visual approval
+
+`view_image` reports vision unsupported, so I **could not see the screenshots**. Per
+task 1 they are committed as files for human review and **visual quality is marked
+UNVERIFIED**. I verified presence, order, geometry and semantics — **not**
+legibility, prominence, typography or colour. **No visual verdict is offered.**
+
+Consequently the task-2 question "flag any screen that still reads like a wall of
+text" can only be answered structurally: Help is the densest view (221 words vs 70 /
+64 / 289–294), and the block I would shorten is **"What this prototype covers"**
+(`.coverage`) — specifically its *"Not supported here"* list, which should move to
+Profile (64 words, the natural home for "what this does not do") behind a
+`<details>`. That removes ~120 of Help's 221 words from the default view. **A
+density judgement, not a measured defect.**
+
+## Two of my own measurements were wrong; discarded, not filed
+
+- "The Help tab is unclickable." Artifact of concurrent screenshot calls in my
+  harness. Six clean retries plus `elementsFromPoint` showed the tab topmost.
+- "The chat panel is at `left: 1441` in a 1440 viewport." It was **mid-animation**.
+  Settled: `right: 1409`.
+
+Playwright also reported the launcher "intercepted" twice; direct hit-testing showed
+`BUTTON.chat-launcher` topmost. Same class of error as the layout round's
+scrolled-page misread — **wait for the transition to settle, then re-verify.**
+
+## Also untested
+
+Real screen-reader output · real devices and `dvh` on a collapsing toolbar · 200%
+zoom / reflow (WCAG 1.4.4, 1.4.10) · the `delayed` board status · **real passengers —
+no usability claim of any kind.**
+
+## Ask of Agent 1
+
+1. **S-1**: regenerate fixture timestamps so only `FX-STALE` is stale; add a
+   `delayed` fixture if the demo script expects a delay on the board.
+2. **Confirm the Profile assertion.** It matches V8's "accessible name exactly
+   `Profile`", so the substance is right. But its message was softened from "must
+   declare that it opens a popover" to "must declare that it opens something" while
+   the shipped attribute is `aria-haspopup="dialog"`. §9 authorises re-scoping, not
+   softening — **please confirm the intended target is a dialog.**
+3. **Confirm the V9 axis** (height, as shipped, or width, as shipped only on mobile).
+4. **`.sim-tag` uses `#6B3A8F`**, which is not in the brief's §4 token table. Add it
+   to the table or switch to an approved token — Agent 2 should not have to guess.
+5. Merge `codex/visual-review` (`f1dae3e`) when satisfied. **Nothing merged to
+   `main` by me.**
+
