@@ -1,4 +1,4 @@
-﻿# HANDOFFS
+# HANDOFFS
 
 Coordinator-owned record of decisions and integration handoffs. Append, do not
 rewrite history.
@@ -546,6 +546,73 @@ as the original record; see H-008 for the resolution.
 
 ---
 
+---
+
+# H-011 - Layout simplification (third UI iteration)
+
+Brief: `docs/LAYOUT-BRIEF.md`. Starting commit: `eacded3`. Both blocks below are
+deliberately short; the brief is the contract and it is about two minutes long.
+
+# TEAM HANDOFF - copy to Agent 2 (`codex/layout-ui`)
+
+**Branch:** `codex/layout-ui` off `eacded3`. **You own:** `src/index.html`,
+`src/styles.css`, `src/app.js`. Nothing else.
+
+Read `docs/LAYOUT-BRIEF.md` first. Six user complaints drive it:
+
+1. The page wastes side space - `max-width: 1080px` on `.masthead`, `.orientation`
+   and `main`. Widen it **and** give the extra width real content (brief 7).
+2. Launcher moves bottom-**right**.
+3. Chat opens **above** the launcher, height about `70vh`, with clear space above
+   the panel (brief 5).
+4. Profile becomes a **separate view** with a title and one "Back" control (brief 4).
+5. **Sample flight schedule visible on load**, unmistakably simulated (brief 3).
+6. **Fewer words**, obvious first action (brief 2 - includes a 25-word paragraph
+   budget and permission to delete the `.orientation` sentence).
+
+Hard rules, non-negotiable:
+
+- Keep both literal strings `Ask the Airport` and `Flight data simulated` in the
+  served HTML - a test asserts them.
+- Keep the "not generative AI / pre-written sourced cards" disclosure visible
+  without scrolling, at 320px, never in a tooltip or `<details>`.
+- Keep the 11 cards, 16 sources, `informationStatus`, `data-status` attributes,
+  status-as-left-rule-plus-word, simulated flight labelling, and the shared answer
+  path between page and chat (same `matchQuestion`, same `renderAnswer`).
+- Do not add a browser file. `server.js` serves exactly five; a sixth 404s. Ask
+  Agent 1 if you think you need one.
+- Do not add dependencies. No gradients, no pills, weights 400/600 only, 8px radius,
+  content surfaces flat, 44px minimum targets.
+- `node --test "tests/*.test.js"` must stay green (51 tests). If a test fails,
+  report it - do not edit `tests/**`.
+
+When done: push `codex/layout-ui` and report the commit, which of L1-L9 you
+believe you satisfied, and anything you consciously deviated from.
+
+# TEAM HANDOFF - copy to Agent 3 (`codex/layout-review`)
+
+**Branch:** `codex/layout-review` off `eacded3`. **You own:** `tests/**`
+(additive only) and `docs/LAYOUT-REVIEW.md`. **Do not edit `src/**`** while Agent 2
+works; `tests/**` and `src/**` are disjoint so the two branches merge cleanly.
+
+L1-L9 in brief section 9 are your checklist. One row each: what you did, expected,
+actual, pass / fail / not tested. Geometry and computed style only - you cannot see
+images either, so record that limit rather than implying a visual verdict.
+
+Checks worth exercising for real in a browser, not just asserting in source:
+
+- L2: measure content width against viewport at 1280 and 1440. Raising `max-width`
+  while leaving a single narrow column would pass a CSS grep and fail the user.
+- L4/L5: the launcher's right edge versus the panel's, and the panel's height and
+  top offset as a fraction of viewport height.
+- L6: the schedule is rendered on load with its simulated tag, and the 502 branch
+  still invents nothing - intercept `/api/flights` and force it.
+- L3: "Back" restores the home page **with the previous answer still rendered**,
+  and focus returns to the profile button.
+- Regression: all 51 existing tests unchanged and passing, both asserted strings
+  still present, every rendered card still carrying `data-status`.
+
+Report which tests you added and confirm you added rather than modified.
 # Publishing (historical record - completed)
 
 This section was written when the repository was believed to be empty and the
