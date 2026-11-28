@@ -1055,3 +1055,91 @@ may not load. Agent 1 adds the tab when Agent 2's module exists to mount.
   specified in `docs/map/HANDOFF.md`.
 - Flight provider unchanged: still the labelled 40-row demo, still 0 real FRA rows
   fetched, paid integration still **paused**.
+---
+
+## Round 11 - map data reviewed for provenance, and the coordinates withdrawn
+
+Agent 3 pushed `codex/map-data` (`01c1362`) with 62 place records and a finding: the
+reference map's floor plans **may not be reused**, because Fraport's Legal Notice
+reserves reproduction. The report also said 41 gate coordinates had been derived from
+that map. Both claims were checked independently before anything was integrated, and
+both hold. The result is that the **directory ships and the coordinates do not**.
+
+### What was verified, and how
+
+| Claim | Method | Result |
+| --- | --- | --- |
+| Fraport forbids reproduction | fetched the Legal Notice myself | **verbatim match** - "Reproduction or copying of the whole or parts of it ... is excluded without the written permission of Fraport AG." |
+| The feed is unreachable without credentials | bare request to the real host | **401** - but see below |
+| The map's own page cannot read it either | patched `fetch`, read header *names* only, then read the `performance` timeline | **200** - the page sends its own `X-Api-Key`. The feed is publicly readable. |
+| The endpoint recorded in M7 exists | request to `map.frankfurt-airport.com/api/poi?lang=en` | **404.** The path was recorded against the wrong host. A 404 had been read as a refusal. |
+| No secret or geometry leaked into the branch | `git grep` for the key, for `_scratch/`, for lat/lon | **clean** |
+| Directory floor/area fidelity | opened 5 `?poi=` panels and compared | **5 of 5 exact** |
+| Gate floors and access types | opened **all 41** gate panels | **41 of 41** matched the recorded floor; area and access type captured |
+| Branch test suite | `node --test` on a detached worktree | **183 pass** |
+
+The key itself was never read, logged, or written down. It is a finding, not an asset.
+
+### What changed
+
+- **`data/map/gates.t1.json` was removed.** Those 41 offsets are the map's content.
+  Nothing at runtime consumed the file; `server.js` was checked first.
+- **`data/places/` ships 62 records, none with a `position`.** 41 gates are
+  `position-withheld`, 21 services are `area-only`. Every record keeps its name,
+  terminal, floor, area, access type, dated sources and its own official deep link.
+- **`place.schema.json` gained `position-withheld`**, so a measured-but-uncleared
+  position has a name that cannot be confused with a drawable one.
+- **M7 is corrected**, separating *reachability* from *permission*. New rows R1-R8
+  record the rights position, the OSM check, and why the two sources must never merge.
+- `planes.json`, `HANDOFF.md`, `TEAM_STATUS.md` and the `/api/places` notice no longer
+  describe the map as drawn from the official pin positions.
+
+### OSM was checked, as the ledger asked
+
+OSM indoor data for FRA is **ODbL and genuinely present**: 832 indoor ways, 223 on
+Levels 1-2. But it **does not cover our places**. Of 177 ways on those levels only 28
+are named, and they are mostly the shopping and rail concourse. Measured against our
+own 21 service records, exactly **2** have an OSM counterpart (the Area B pharmacy and
+the medical centre). So OSM does not unblock the pins.
+
+It *is* a real candidate for **gates**: 72 `aeroway=gate` elements, 70 with a `ref` and
+most with a `level`. That is a separate, unverified lead - and it cannot be mixed with
+our floors, because OSM disagrees with Fraport on **3 of 34** shared gate floors
+(`B58` is Level 1 on Fraport and `level=0` in OSM; `B1` and `B14` also disagree). Our
+own `?poi=gate-b58` panel printed Level 1, so OSM is the wrong one there.
+
+### Checks actually run
+
+- **185 tests, 185 pass, 0 fail**, on a clean clone of `main` (`2709c8b`), not just the
+  working tree.
+- The no-coordinate rule is guarded in **two independent places** - the data suite and
+  the route suite. Both were proved **non-vacuous** by reintroducing a pin and watching
+  them fail, then removing it.
+- Browser, on a server started from the clean clone: 12 of 40 sample departures with the
+  simulated label and official link intact, tab switching, Profile open and Back,
+  Ask AI open, and the board restored afterwards.
+
+### What can be shown now
+
+- A **searchable directory of 62 verified places** with floor, area, public or
+  after-security, and a working official deep link each.
+- The **41 gates** as facts - which gate exists, on which floor, in which area - each
+  linking to its own panel on Fraport's map.
+- **No pins, no floor-plan geometry, no Fraport imagery.** The background Agent 2 may
+  use is Comfortfly's own schematic, or OSM-derived geometry with `© OpenStreetMap`
+  attribution - and nothing else.
+
+### Still unresolved
+
+- **`data/places/` is not yet referenced by any answer.** The schema has always allowed
+  `placeIds`; no card uses it yet, so "Show on map" has nothing to open from Services or
+  chat. That is the next integration step, and the new test reports it rather than
+  failing silently.
+- **Agent 2's `codex/map-ui` still does not exist on the remote**, so nothing renders the
+  map yet. The route, the contract and the 62 records are ready for it.
+- **Written permission from Fraport AG** (route: `info@fraport.de`) is the only thing
+  that would restore pins, short of an ODbL-clean gate layer.
+- Visual approval of anything map-related is **pending a human**; no agent here can view
+  images.
+- Flight provider unchanged: still the labelled 40-row demo, **0 real FRA rows fetched**,
+  paid integration still **paused**.
