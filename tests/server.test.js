@@ -58,7 +58,10 @@ test('simulated flight payload is explicitly labelled and never claims to be liv
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.simulated, true);
-  assert.equal(body.sourceMode, 'simulated');
+  // `mode=simulated` is accepted as an input alias, but the data really is demo
+  // data, so the payload reports the honest mode rather than echoing the alias.
+  assert.equal(body.sourceMode, 'demo');
+  assert.equal(body.dataMode, 'demo');
   assert.match(body.disclaimer, /SIMULATED/);
   assert.match(body.officialBoardUrl, /frankfurt-airport\.com/);
   for (const flight of body.flights) {
@@ -102,6 +105,80 @@ test('flight adapter marks stale and missing-gate fixtures correctly', async () 
 
   const complete = byId.get('FX-ON-TIME');
   assert.ok(complete.gate && complete.boarding, 'the happy-path fixture should be complete');
+});
+
+test('the demo board is stable against a fixed test clock', async () => {
+  const clock = new Date('2026-11-28T16:00:00Z');
+  const first = await getFlights('demo', { now: clock });
+  const again = await getFlights('demo', { now: clock });
+
+  assert.deepEqual(
+    again.flights.map((flight) => [flight.id, flight.scheduledDepartureLocal, flight.statusLabel, flight.ageMinutes]),
+    first.flights.map((flight) => [flight.id, flight.scheduledDepartureLocal, flight.statusLabel, flight.ageMinutes]),
+    'two requests at the same reference clock must produce identical rows',
+  );
+
+  // The board must be big enough to be worth scanning, and it must be a
+  // labelled demo rather than something that reads as a real board.
+  assert.ok(first.demoRowCount >= 30 && first.demoRowCount <= 50,
+    `expected 30-50 demo rows in the source set, got ${first.demoRowCount}`);
+  assert.equal(first.sourceMode, 'demo');
+  assert.match(first.label, /demo/i);
+
+  // `count` is what renders after codeshares collapse onto the operating flight,
+  // and `demoRowCount` is the size of the written set. Both must be truthful.
+  assert.equal(first.count, first.flights.length);
+  assert.ok(first.demoRowCount > first.count, 'the demo set contains a codeshare that must collapse');
+  assert.equal(first.fixtures.length, 5, 'the controlled example set must stay small enough to pick from');
+});
+
+test('the demo clock does not advance between refreshes in one server session', async () => {
+  const one = await getFlights('demo');
+  const two = await getFlights('demo');
+  assert.equal(two.demoClock, one.demoClock, 'the demo reference clock must stay fixed for the session');
+  assert.equal(two.clockStable, true);
+  assert.deepEqual(
+    two.flights.map((flight) => flight.scheduledDepartureLocal),
+    one.flights.map((flight) => flight.scheduledDepartureLocal),
+  );
+});
+
+test('demo times are Frankfurt local time with the real Berlin offset', async () => {
+  const winter = await getFlights('demo', { now: new Date('2026-11-28T16:00:00Z') });
+  assert.match(winter.flights[0].scheduledDeparture, /\+01:00$/,
+    'a November departure must carry the CET offset, not a silent +00:00 fallback');
+  assert.equal(winter.timezone, 'Europe/Berlin');
+
+  const summer = await getFlights('demo', { now: new Date('2026-07-14T16:00:00Z') });
+  assert.match(summer.flights[0].scheduledDeparture, /\+02:00$/,
+    'a July departure must carry the CEST offset');
+});
+
+test('the demo board sorts by departure across local midnight', async () => {
+  // A clock late in the Frankfurt evening pushes the tail of the board past
+  // midnight. Sorting by "minutes since local midnight" would wrap those rows
+  // to the top, so this locks the ordering to the real instant.
+  for (const now of ['2026-11-28T16:00:00Z', '2026-07-14T16:00:00Z', '2026-11-28T22:30:00Z']) {
+    const body = await getFlights('demo', { now: new Date(now) });
+    const instants = body.flights.map((flight) => Date.parse(flight.scheduledDeparture));
+    const ascending = instants.every((value, index) => index === 0 || instants[index - 1] <= value);
+    assert.ok(ascending, `board is not sorted by departure for reference clock ${now}`);
+  }
+});
+
+test('ordinary demo rows are fresh and only the stale fixture is stale', async () => {
+  const body = await getFlights('demo', { now: new Date('2026-11-28T16:00:00Z') });
+  const stale = body.flights.filter((flight) => flight.stale);
+  assert.equal(stale.length, 1, `expected one deliberately stale row, got ${stale.map((f) => f.id).join(',')}`);
+  assert.equal(stale[0].id, 'FX-STALE');
+  assert.ok(stale[0].ageMinutes > 0);
+
+  // A cancelled flight is news, not stale data - it must not be buried under a
+  // staleness warning that hides the cancellation itself.
+  const cancelled = body.flights.find((flight) => flight.id === 'FX-CANCELLED');
+  assert.equal(cancelled.statusLabel, 'Cancelled');
+  assert.equal(cancelled.stale, false);
+  assert.equal(cancelled.gate, null, 'a cancelled flight has no gate');
 });
 
 test('an unknown flight data mode fails loudly', async () => {

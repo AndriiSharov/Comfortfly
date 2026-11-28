@@ -692,3 +692,79 @@ generation. The launcher label stays "Ask AI" as requested, but the panel must s
 plainly that answers come from pre-written source-checked cards, that this is not
 generative AI, and that it declines rather than guesses. Visible without scrolling at
 320px. Not in a tooltip, not in a `title`, not behind `<details>`.
+---
+
+## H-013 - Round 5 demo departures migration (Agent 1 to Agents 2 and 3)
+
+**Branch:** `codex/frankfurt-integration` · **Base:** `89e6c1b`
+
+### What changed in the data layer
+
+Demo times are now **minute offsets from one frozen demo clock**, not absolute
+timestamps. `DEMO_CLOCK` is captured once when `src/flightSource.js` is first
+imported - once per server session - so a refresh returns the same times and the
+same ages for the whole session. This fixes **S-1**: with absolute timestamps every
+row crossed the 120-minute freshness limit and the whole board read "stale", which
+also destroyed the value of the one deliberately stale example.
+
+- `getFlights(mode, { now })` accepts an explicit reference clock. Tests pass a
+  **fixed** clock; production never does.
+- Offsets and the frozen clock apply to **demo and schedule data only**. A live feed
+  must use the real clock and the provider's own timestamps.
+- Times display in `Europe/Berlin`, and `scheduledDeparture` carries the **real
+  Berlin offset** (`+01:00` CET, `+02:00` CEST), so a stored instant reads locally.
+- Sorting is by **instant**, not by "minutes since local midnight" - the latter
+  wraps after-midnight rows to the top of the board.
+
+### Board size and contract
+
+**41 hand-written rows, 40 rendered** (one codeshare collapses onto its operating
+flight). Response adds `demoClock`, `clockStable`, `note`, `board` (alias of
+`flights`), `fixtures` (the 5 controlled `FX-*` examples) and `demoRowCount` (41).
+
+- `flights` - the whole board, pre-sorted. Render all of it.
+- `fixtures` - offer these in `#fixture-select`, not the whole board.
+- `count` - rows after collapsing; `demoRowCount` - rows written.
+
+Preserved: `FX-ON-TIME`, `FX-GATE-MISSING`, `FX-CANCELLED`, `FX-CONFLICT`,
+`FX-STALE`, and every id the tests and demo use. Added: `DEMO-01`...`DEMO-36`,
+including two `delayed` rows (`DEMO-06`, `DEMO-33`), a second unassigned gate
+(`DEMO-21`), a `status: "unknown"` row (`DEMO-26`) and the codeshare pair.
+
+**Ordinary demo rows are fresh.** Exactly one row is stale, on purpose (`FX-STALE`,
+300 minutes). `FX-CANCELLED` is deliberately **not** stale - a cancellation is news,
+and burying it under a staleness warning would hide the thing the passenger needs.
+
+### Still true, unchanged
+
+- **No authorised feed.** Provider evaluation only; **0 real FRA rows fetched**, no
+  credential, nothing purchased. Fraport's terms prohibit automated acquisition, so
+  their board stays a verification link. This change does **not** count as a live
+  feed integration.
+- The 502 outage contract is unchanged: no `flights` key, nothing invented.
+- `sourceMode` now honestly reports `demo` even when the request says
+  `mode=simulated`; the alias is input-only.
+- Answer cards, sources, uncertainty states and the "not generative AI" disclosure
+  are untouched.
+
+### Handed to Agent 2 (board UI, `src/app.js`)
+
+The board is now ~9 screens tall at 375px with no cap and no filter. Add:
+
+1. a capped default render (about 12-15 rows) with a real "Show all departures"
+   control, and
+2. a filter over flight number / destination / airline that searches **all** rows,
+   with the match count announced in `#live-region`.
+
+Keep the server order; filter, do not re-sort. Use `statusLabel` for the status word
+and `scheduledDepartureLocal` / `boarding` rather than reformatting in the browser.
+Do not paginate away the official board link or the `Flight data simulated` tag.
+The 4 remaining test failures (`V8`, `V12` x2, reduced motion) are still Agent 2's.
+
+### Handed to Agent 3 (tests, profile module)
+
+Add fixed-clock coverage for the demo contract: identical rows at an identical
+reference clock, the clock not advancing across refreshes in one session, row count
+in 30-50, sort order across local midnight for a winter and a summer clock, exactly
+one stale row, and `delay`/`unknown`/unassigned-gate states reachable. Agent 1 has
+already added these to `tests/server.test.js`; extend rather than duplicate.

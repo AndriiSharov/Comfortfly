@@ -189,7 +189,7 @@ Point.
 | --- | --- |
 | **Live** | Nothing. No flight feed is configured. |
 | **Static official** | All 11 answer cards, transcribed from publisher pages and checked 2026-11-28. |
-| **Simulated** | Five flight fixtures used only to demonstrate gap handling: on time, missing gate, cancelled, conflicting gate, stale. |
+| **Simulated** | A labelled demo departure board of 41 hand-written rows, including five named fixtures that each demonstrate one gap-handling state: on time, missing gate, cancelled, conflicting gate, stale. |
 
 Fraport's public departures board is rendered client-side and its static HTML
 contains placeholder text, so there is no free unauthenticated machine-readable
@@ -208,13 +208,28 @@ The simulation guardrails are structural, not cosmetic:
 
 ### Simulated fixtures
 
+The board ships **41 hand-written demo rows** (40 rendered, because one codeshare
+collapses onto its operating flight). Times are stored as **minute offsets from one
+frozen demo clock**, not as absolute timestamps: the adapter fixes that clock when the
+server session starts, so the board reads identically on every refresh instead of
+ageing into a false "stale". Times display in Frankfurt local time (`Europe/Berlin`)
+with the real Berlin offset, in both CET and CEST.
+
+Five of the rows are named fixtures the demo and tests refer to by id:
+
 | Fixture | Demonstrates |
 | --- | --- |
 | `FX-ON-TIME` | A complete record - the exception, not the norm |
 | `FX-GATE-MISSING` | Gate and boarding absent; reads "not yet assigned", never "cancelled" |
-| `FX-CANCELLED` | Hands over to the real, conditional EU rights card |
+| `FX-CANCELLED` | Hands over to the real, conditional EU rights card; no gate, and not stale - a cancellation is news, not stale data |
 | `FX-CONFLICT` | Two sources disagree on the gate (A21 vs B12); both shown, no choice made |
-| `FX-STALE` | Well past the declared 120-minute freshness limit; the exact age is computed per load |
+| `FX-STALE` | The only deliberately stale row, well past the declared 120-minute freshness limit; the exact age is computed against the demo clock |
+
+The rest of the board exists so the departure list is realistic rather than five rows
+long. It also carries the states a real board has: two `delayed` rows
+(`DEMO-06`, `DEMO-33`), two rows with no gate assigned, one row whose status is not
+published, and one codeshare pair. Ordinary demo rows are **fresh**, not stale - only
+`FX-STALE` reports stale.
 
 ---
 

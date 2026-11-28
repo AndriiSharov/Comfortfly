@@ -179,11 +179,15 @@ test('V6 - board times use tabular numerals', () => {
 });
 
 test('V6 - status is always a word label plus colour, never colour alone', () => {
-  // The rendered status text is the capitalised word, optionally suffixed.
-  assert.match(app, /const statusWord = capitalize\(flight\.status\)/,
-    'the status cell must render the word');
+  // The rendered status text is always a word, optionally suffixed with "stale".
+  // FLIGHT-DATA.md §5.4 requires every row to carry `statusLabel`, so the cell
+  // prefers the server's label and only falls back to capitalising `status`.
+  assert.match(app, /const statusWord = flight\.statusLabel \?\? capitalize\(flight\.status\)/,
+    'the status cell must render a word, preferring the source-supplied statusLabel');
   assert.match(app, /text: statusWord \+ stale/,
     'the status cell text must be the word, so colour is never the only channel');
+  assert.match(app, /dataset: \{ status: flight\.status \}/,
+    'the status cell must also carry the data-status hook so the colour channel is keyed to the same value');
 
   // Both status channels exist for every state the board can show.
   for (const status of ['delayed', 'cancelled']) {

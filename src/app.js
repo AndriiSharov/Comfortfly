@@ -359,6 +359,14 @@ function renderFlight(flight, meta) {
     ? flight.conflict.values.join('  /  ')
     : flight.gate;
 
+  // Completeness is read from the record itself. A cancellation legitimately has
+  // no gate and no boarding time, so the panel must not claim every field is
+  // present merely because no problem was raised.
+  const missing = [];
+  if (!flight.gate && !flight.conflict) missing.push('gate');
+  if (!flight.boarding) missing.push('boarding');
+  if (age === null) missing.push('status update time');
+
   box.replaceChildren(...[
     h('p', { class: 'flight-headline' },
       h('strong', { text: flight.flightNumber }),
@@ -373,6 +381,9 @@ function renderFlight(flight, meta) {
     ),
     problems.length
       ? h('ul', { class: 'flight-problems' }, problems.map((p) => h('li', { text: p })))
+      : null,
+    missing.length
+      ? h('p', { class: 'flight-note', text: `Not in this simulated record: ${missing.join(', ')}. Missing fields are left blank rather than filled in.` })
       : h('p', { class: 'flight-ok', text: 'All fields present in this simulated record. A complete record is the exception, not the norm.' }),
     flight.status === 'cancelled'
       ? h('p', { class: 'flight-ok' },
@@ -398,7 +409,7 @@ function boardRow(flight) {
   const time = new Date(flight.scheduledDeparture).toLocaleTimeString('en-GB', {
     timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit',
   });
-  const statusWord = capitalize(flight.status);
+  const statusWord = flight.statusLabel ?? capitalize(flight.status);
   const gate = flight.conflict
     ? flight.conflict.values.join(' / ')
     : (flight.gate ?? 'Not assigned');
@@ -447,7 +458,11 @@ async function showFlightPanel() {
     el('sim-warning').hidden = false;
     el('official-board').href = state.flights.officialBoardUrl;
     const select = el('fixture-select');
-    select.replaceChildren(...state.flights.flights.map((flight) => h('option', {
+    // The picker offers the controlled example rows, not the whole board: the
+    // board is now ~40 departures, and listing all of them in a select makes the
+    // special cases impossible to find.
+    const examples = state.flights.fixtures ?? state.flights.flights;
+    select.replaceChildren(...examples.map((flight) => h('option', {
       value: flight.id,
       text: `${flight.id.replace('FX-', '')} - ${flight.status}${flight.gateStatus === 'conflicting' ? ', conflicting gate' : ''}`,
     })));
