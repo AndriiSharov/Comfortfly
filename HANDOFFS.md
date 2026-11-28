@@ -899,3 +899,75 @@ Fraport board remains the passenger's verification route.
 - **Visual approval.** Still needs a human. No agent here can view images.
 - Screen readers, real devices, 200% zoom, browsers other than bundled Chromium.
 - Any real passenger.
+## Round 9 - Help section heading restored (2026-02-20)
+
+The staff heading fix is `a2becc2` (`a2becc2fb592dc811dd5ab0beca5c985ec7d9ea0`), pushed to `origin/main`. **Map agents: branch from the current `origin/main` tip**, which is this note plus that fix. Confirm with `git log --oneline -1 origin/main` before you start.
+
+`codex/staff-heading-fix` was based exactly on Round 8's `74b8550`, so this was a
+pure fast-forward. No map work existed on the remote at the time, so nothing was
+disturbed and nothing had to be preserved.
+
+### The defect
+
+`src/staff.js` rendered by calling `state.root.replaceChildren(...)`. The shell
+(`src/index.html`) mounts the module into `<section id="staff-phrases"
+aria-labelledby="staff-heading">`, which already contained
+`<h3 id="staff-heading">Show airport staff</h3>`. Replacing the root's children
+deleted that heading, so:
+
+- the words "Show airport staff" disappeared from Help, and
+- `aria-labelledby` pointed at an id that no longer existed, leaving the region
+  with **no accessible name** at all.
+
+Reproduced on unpatched `74b8550` in Chromium: `#staff-heading` count `0`,
+`aria-labelledby` resolved to `false`, and the accessibility tree showed a bare
+`region` with no name. After the fix: count `1`, resolved `true`, named
+`"Show airport staff"`.
+
+### Why 160 green tests missed it
+
+The existing staff tests asserted that `index.html` *contains* the heading and
+that `staff.js` *is served*. Both were true. The breakage lived only in the
+rendered DOM, in the gap between those two facts - the same class of blind spot
+as Round 8's focus bug.
+
+### The fix (`a2becc2`)
+
+- `state.heading` adopts the shell heading on init instead of adding a second one.
+- `swapContent(...nodes)` re-attaches the preserved heading ahead of each render.
+- All three render paths (`showPicker`, `showPhrase`, `backToPicker`) go through it.
+- `buildTitle()` supplies a fallback only when the mount has no heading, so the
+  module still works if it is ever mounted somewhere unlabelled.
+
+### Verified in a real browser (Chromium, server on `a2becc2`)
+
+| Check | Desktop 1280x768 | Mobile 375x720 |
+|---|---|---|
+| "Show airport staff" appears | once | once |
+| Above all four choices | yes (y=470 vs y=619) | yes, in viewport |
+| Region accessible name | `Show airport staff` | `Show airport staff` |
+| Phrase opens, German + English | yes | - |
+| Back restores focus to *that* choice | `wheelchair`, then `gate` | - |
+| Horizontal overflow | none | none |
+
+Two different choices were used (not just the first) to prove focus returns to
+the selected one. Also re-confirmed on this commit: departing board renders 12 of
+40 with "Showing 12 of 40 departures.", Services renders, Profile opens, and the
+console is clean.
+
+Full suite: **166 pass, 0 fail, 0 skipped, 0 todo** (160 + 6 new heading tests).
+
+### Note on `tests/staffHeading.test.js`
+
+It is source-text assertions, not DOM assertions - the module is a browser file
+with no test harness around it. That is why the browser checks above matter more
+than the suite here. If a DOM harness is ever added, convert these.
+
+### Still pending
+
+- `docs/staff-fix/help-staff-region.png` and `help-staff-choices.png` are
+  committed but **not reviewed by anyone on the team**: no agent here can view
+  images. Visual sign-off needs a human.
+- Flight provider remains the **labelled 40-row demo**, unchanged by this round.
+  The paid integration stays **paused**; `codex/frankfurt-live` (`50594ac`) is
+  still unmerged and still has never made a real provider request.
