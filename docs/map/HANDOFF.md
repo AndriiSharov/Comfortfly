@@ -9,9 +9,9 @@
 | `data/places/` | 62 records live: **14 on Level 1, 48 on Level 2**. 41 gates, 10 accessibility, 5 information, 3 other, 1 service point, 1 pharmacy, 1 medical. |
 | `position` on every record | **`null`.** No pins anywhere. Unchanged and intentional. |
 | `GET /api/places` | Serving the directory. |
-| Map tab | **Live in this build** — the tab, the directory, floor filter, search, show-more, place details and the official-map fallback all work with `src/map.js` absent. |
+| Map tab | **Live in this build.** The module owns the view; the shell directory is the fallback when `initMap()` returns nothing. |
 | "Show on map" from answers | **Live** from Services, chat and saved answers. It is driven by `placeIds` in `data/answers/*.json`. |
-| `src/map.js` / `src/map.css` | **Not present.** Agent 2 has not delivered them. The build says so plainly instead of showing a broken canvas. |
+| `src/map.js` / `src/map.css` | **Mounted.** Taken from `origin/codex/map-ui`, served by the static allowlist, linked from `src/index.html`, mounted by `initMapView()`. One change was made on integration — a hash guard; see *Defects fixed on integration* below. |
 
 Five answer-to-place links ship today: `pharmacy-locations` → pharmacy + Service Point,
 `first-aid` → pharmacy, `accessibility-assistance` → Service Point, `sunflower-lanyard`
@@ -20,23 +20,8 @@ the linking rule below holds, so the control cannot drift away from the evidence
 
 ## Base
 
-Branch from the **tip of `origin/main`**, which is the commit that contains this
-file. Do not branch from a hash memorised from an earlier message: the contract
-below only exists on the commit that added `docs/map/HANDOFF.md`.
-
-```
-git fetch origin
-git log --oneline -1 origin/main
-git cat-file -e origin/main:data/schema/place.schema.json && echo "contract present"
-git switch -c codex/map-ui   origin/main     # Agent 2
-git switch -c codex/map-data origin/main     # Agent 3
-```
-
-That `git cat-file` line is the real check. If it prints nothing, you are on an
-older base and will be writing against a contract that is not there.
-
-The previous tip, `1cdce37`, contains the staff heading fix but **not** this
-contract. Do not use it as your base.
+Both agents branched from `4417ab5`, which contained this contract. Agent 2's module
+now ships on `main`; Agent 3's branch was reviewed against it.
 
 ## Branches and file ownership
 
@@ -68,7 +53,7 @@ Agent 2 does not edit `src/app.js`. Agent 1 calls into `src/map.js`.
 | `?a=t2&lv=2` | **silently rewritten to `a=t1&lv=2`.** Terminal 2 has no floor plan on the official map. Do not place anything in Terminal 2. |
 | `?a=t3&lv=1` | Terminal 3 · Level 1 exists (gates H/J). Out of scope. |
 | T1 levels offered | 0, 1, 2, 3, 4. Levels 0–3 draw pins; Level 4 is empty. |
-| Fraport POI API (`…mapservice…/api/poi`) | **HTTP 401.** Not usable. Do not build on it. |
+| Fraport POI API (`…mapservice…/api/poi?lang=en`) | **HTTP 200** — readable, and the page calls it with a key in its own bundle. Readable is not reusable: the Legal Notice reserves reproduction, so we cite it and do not republish it (EVIDENCE M7, M7a, R1). |
 | Per-place deep link | `https://map.frankfurt-airport.com/?poi=<slug>` works and forces the correct floor. |
 
 **The screenshot that labels "Terminal 2" is wrong or out of scope.** A `t2` URL does
@@ -353,6 +338,30 @@ selected place, always.
 4. With `/map.js` failing, Departures, Help, Profile and chat still work.
 5. A copied `#map?floor=…&place=…` URL restores both.
 6. Existing tests pass, plus keyboard-only and 375 px use of the map.
+
+## Integration status — the module is mounted (round 13)
+
+`src/map.js` and `src/map.css` from `origin/codex/map-ui` are in the build: added to the
+`STATIC_FILES` allowlist, linked from `src/index.html`, mounted by `initMapView()`. The
+shell directory is now `#map-fallback` and is **hidden** whenever `initMap()` returns a
+root, so the module is the map and the directory is the degraded path. All six
+definition-of-done items were exercised in a fresh browser at 1280 px and 375 px.
+
+The suite was green (187) before this round and the module still did not work. Five
+defects came out of *running* it:
+
+| # | Symptom | Cause | Fix |
+|---|---|---|---|
+| 1 | `#map?floor=1&place=…` restored the floor and place but showed Services | nothing selected the Map tab from the URL | `viewFromUrl()` in `src/app.js`, called after `initMapView()` |
+| 2 | Pressing Tab once wiped the selected place | `map.js` listened to *every* `hashchange`, including the skip link's `#question-input` | handler returns unless the hash is `#map` |
+| 3 | Back left `#map?floor=…&place=…` in the address bar | `returnFromMap()` never cleared it | `clearMapUrl()`, also called by `switchView()` when leaving Map |
+| 4 | The shell's map search box had no accessible name | both the markup and the module created `id="map-search-input"` | shell input renamed `map-fallback-search` |
+| 5 | Two complete Map interfaces on screen — 2 search boxes, 74 buttons | module UI *and* shell directory both visible | shell directory hidden behind `#map-fallback`; status line suppressed when the module is up |
+
+Defect 4 is the empty-board regression's family again: a duplicate id made
+`getElementById` return the wrong node, and only a browser could see it. `tests/map.test.js`
+gained a guard that the shell never passes `fixtures: true`, so the module's `dev-`
+schematics cannot reach a passenger.
 
 ## What I still cannot verify
 

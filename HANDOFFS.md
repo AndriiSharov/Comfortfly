@@ -1215,3 +1215,113 @@ the Medical Center record is `uncertain` and says why.
 - **Visual approval pending a human**: no agent in these sessions can view images.
 - Flight provider unchanged: labelled 40-row demo, **0 real FRA rows fetched**, paid
   integration paused.
+---
+
+## Round 13 - Agent 2's map module mounted, and five defects it exposed (2026-11-28)
+
+Both agent branches arrived: `codex/map-ui` at `5325f8c` and `codex/map-data` at
+`27085ec`. Agent 2's module is now **in the build**; Agent 3's branch was reviewed and
+**not merged** (see the last section).
+
+### The module is mounted
+
+`src/map.js` (1274 lines) and `src/map.css` (480 lines) are taken from
+`origin/codex/map-ui`, added to the `STATIC_FILES` allowlist in `server.js`, linked
+from `src/index.html`, and mounted by `initMapView()`. The route was added in the same
+commit that adds the files - a route to a missing file is the empty-board regression
+again.
+
+Exactly one line of Agent 2's module changed on integration: the `onHashChange()`
+guard, defect 2 below. Everything else in `src/map.js` is theirs.
+
+### Five defects, all found by running the app, none visible to the suite
+
+The suite was green at 187 before this round. It stayed green while the mounted map
+was broken in five ways, because every one of them is a runtime interaction between
+two units that each pass their own tests. This is the same lesson as round 7 and it is
+now the second time it has been learned the expensive way.
+
+| # | What a passenger would see | Cause | Fix |
+|---|---|---|---|
+| 1 | A copied `#map?floor=1&place=…` link opens **Services**, not the map | nothing translated the URL into a tab selection; the module restored its own state inside a hidden view | new `viewFromUrl()` in `src/app.js`, called after `initMapView()` |
+| 2 | The first **Tab** press clears the map and announces "restored from the address bar" | `map.js` handled **every** `hashchange`; the skip link's `href="#question-input"` is a hashchange | handler returns unless `location.hash` matches `#map` |
+| 3 | **Back** from the map leaves `#map?floor=…&place=…` behind, so a reload re-enters the map | `returnFromMap()` never cleared the hash | `clearMapUrl()` on return, and from `switchView()` whenever the target is not Map |
+| 4 | The map search box has **no accessible name**; typing in it does nothing | both `src/index.html` and `map.js` created `id="map-search-input"`, so `getElementById` returned the module's node | shell input renamed `map-fallback-search` |
+| 5 | Two Map interfaces at once: two search boxes, 74 buttons, ~1058 px of mount | the module builds a full UI *and* the shell directory was still visible | shell directory moved behind `<div id="map-fallback" hidden>`; it appears only when `initMap()` returns nothing |
+
+Defect 4 is worth naming precisely: a duplicate id means `document.getElementById`
+silently returns the wrong element, the listener is attached to a node the user never
+touches, and there is no error anywhere. It is the same shape as the round-7 404 - one
+small wrong thing that switches off a whole feature with no message.
+
+The shell now tracks `mapState.moduleUp` from the truthiness of `initMap()`'s return,
+which the module already returns as `state.root` on success and `null` on failure.
+
+### Tests
+
+`node --test "tests/*.test.js"` -> **220 pass, 0 fail** (was 187).
+
+- `tests/map.test.js` (Agent 2's, 343 lines) changed in two places: the handoff
+  placeholder that asserted *"server.js has no map route yet"* is now inverted, since
+  this commit is the integration it was waiting for; and a new guard fails if
+  `fixtures: true` appears anywhere in `src/app.js` or `src/index.html`, so the
+  module's `dev-` schematics cannot reach a passenger.
+- Nothing else was loosened. Three earlier assertions had to be updated deliberately
+  for the fallback restructure; they are listed in the commit.
+
+### Verified in a fresh browser (localhost:4199, desktop 1280 and mobile 375)
+
+- One visible search box, no duplicate ids, `#map-fallback` hidden, module status
+  sentence present, 13 board rows, all four tabs, chat opens.
+- Services -> pharmacy -> 2-place choice -> open: Map tab selected, return bar shown,
+  hash `#map?floor=2&place=…`; **Back** restores Services **with the answer** and
+  clears the hash.
+- Chat -> pharmacy -> choice -> open: chat closes so it cannot cover the map; **Back**
+  reopens the chat with the answer still in it.
+- Profile -> saved pharmacy -> open -> **Back** lands in **Profile** with the saved
+  item open.
+- `/map.js` blocked at the network layer: board 13 rows, four tabs, Services list,
+  chat, and the fallback directory (12 of 62) with an accurate message. A failed map
+  module does not disable anything.
+- 375 px: scrollWidth 360 vs innerWidth 375, no horizontal overflow, 2 floor buttons,
+  62 results, **zero controls under 44 px**.
+- Keyboard: type `gate a7` -> focus a result -> **Enter** -> floor auto-switches to
+  Level 1, details focused, official link
+  `https://map.frankfurt-airport.com/?poi=gate-a7`. That deep link was opened live and
+  the official map prints **Gate A7 / Terminal 1 / Area A / Level 1 / after security /
+  Schengen**, matching the record.
+
+### `codex/map-data` @ `27085ec` - reviewed, not merged
+
+Agent 3's branch re-adds `data/map/gates.t1.json` and puts 41 real `position` objects
+into `data/places/gates.t1-l1-l2.json` as `verified-pin`. Those are the offsets
+withdrawn on rights grounds at `2709c8b`. Agent 3's own `research/map-geometry-provenance.md`
+classifies them correctly as **class A - derived geometry, reserved**, so the branch
+contradicts itself and the stricter reading wins:
+
+- **Not merged:** `data/map/gates.t1.json` and the 41 `position` values.
+- **Not merged:** the twelve affine coefficients quoted in
+  `research/map-official-map-reuse.md`. They are fitted on exactly those 41 gates, so
+  publishing them republishes the derivation even without the file.
+- **Independently usable:** `research/map-osm-gates.md`, `research/map-osm-indoor.md`
+  and `research/map-place-inventory.md` are research documents and add to the ledger.
+  They conclude OSM covers 33 of 42 gates to a usable point but **zero of 71 gates sit
+  inside a mapped indoor surface**, and only 2 of our 21 service places have any OSM
+  counterpart - so OSM is not a usable background either.
+- `data/places/*` and `tests/places.test.js` on that branch are older copies of what
+  `main` already has.
+
+**Consequence:** the map still draws **no pins**. All 62 records keep
+`position: null`; 41 gates say `position-withheld` with the reason, 21 services say
+`area-only`. Every place is searchable, and every place offers its verified official
+deep link instead of a guessed pin. That is the deliverable, not a shortfall to hide.
+
+### Still open
+
+- **Visual approval pending a human.** No agent in these sessions can view images.
+  Agent 2's map is a new surface and nobody has looked at it. Green tests do not
+  approve a design.
+- **Native pins are blocked by rights, not by data.** Written permission from Fraport
+  is the only route to shipping the geometry we already measured.
+- Flight provider unchanged: labelled demo board, **0 real FRA rows fetched**, paid
+  integration paused.

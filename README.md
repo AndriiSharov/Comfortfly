@@ -112,11 +112,14 @@ fabricated feature.
 ```
 
 **Map and "Show on map".** The Map tab lists 62 places across Terminal 1 Levels 1 and
-2, with a floor filter, search and a per-place official deep link. Answers in Services,
-chat and saved guidance show **Show on map** only for places their own cited sources
-support; when more than one matches, the passenger chooses by floor and area. **No pin
-is drawn anywhere** - no record has a verified position, so every place ends at the
-official map instead. See [`docs/map/HANDOFF.md`](docs/map/HANDOFF.md) and
+2, with a floor filter, search and a per-place official deep link. The tab renders
+`src/map.js` when it loads and falls back to a plain directory in `src/app.js` when it
+does not — a failed map module never takes Departures, Help, Profile or chat with it.
+Answers in Services, chat and saved guidance show **Show on map** only for places their
+own cited sources support; when more than one matches, the passenger chooses by floor
+and area, and Back returns to the exact answer. **No pin is drawn anywhere** - no record
+has a verified position we are permitted to publish, so every place ends at the official
+map instead. See [`docs/map/HANDOFF.md`](docs/map/HANDOFF.md) and
 [`docs/map/EVIDENCE.md`](docs/map/EVIDENCE.md).
 
 Keyboard: the skip link goes to the question box; the answer receives focus after a
