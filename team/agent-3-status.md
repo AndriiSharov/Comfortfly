@@ -462,3 +462,147 @@ no usability claim of any kind.**
 5. Merge `codex/visual-review` (`f1dae3e`) when satisfied. **Nothing merged to
    `main` by me.**
 
+
+---
+
+# PROFILE MODULE (round 5)
+
+Branch `codex/profile-module`, based on `codex/frankfurt-integration` @ `02094d6`.
+Assignment and contract: `docs/HANDOFF-DEPARTURES.md`, section "Agent 3 - profile
+module and its test coverage".
+
+## What I built
+
+`src/profile.js` (new, ~730 lines) extracts the Profile view's logic into an ES
+module, per the handoff's extraction contract:
+
+    initProfile({ button, panel, back, previousView, onClose })
+    openProfile(fromView)
+    closeProfile({ restoreFocus = true } = {})
+    rememberView(fromView)   // added: records the tab without opening
+
+- Empty state: "Add your name" plus a lede, one clear action.
+- Filled state: photo or initials, the name, the optional email, "Edit profile".
+- Edit form: first name, last name, "Email (optional)", photo input (file),
+  preview, "Change photo" / "Choose photo", "Remove photo", Save, Cancel.
+- Photo handling: JPEG/PNG/WebP only, 5 MB source limit, decoded through
+  `createImageBitmap`, resized to a 256px edge, re-encoded as JPEG and stepped
+  down in quality until the stored copy is under 180 KB. Failures surface plain
+  language in a `role="alert"` region, and keep the previously saved photo.
+- Persistence: `localStorage` key `comfortfly.profile.v1`. Save writes, updates
+  the header avatar, and announces to `#live-region`. Cancel discards the draft
+  and never writes. A storage failure is reported, not swallowed.
+- The "kept in this browser only" sentence is stated **once**, and the
+  invent-nothing scope note is retained.
+- Styles are scoped `.pf-` and injected from the module, because
+  `src/styles.css` is Agent 2's this round.
+
+## Test results, as run
+
+    node --test tests/profile.test.js   -> 22 tests, 22 pass, 0 fail, 0 skipped, 0 todo
+    node --test "tests/*.test.js"       -> 111 tests, 107 pass, 4 fail, 0 skipped, 0 todo
+
+The 4 failures are Agent 2's outstanding defects, all pre-existing and all in
+`src/**`, which I must not edit:
+
+1. V8 - Back returns focus to the tab instead of `#profile-button`
+   (`src/app.js`: `closeProfile(false); switchView(previousView, true)`).
+2. V12 - `#question-input` has no `min-width: 0`.
+3. V12 - `#fixture-select` pins `min-width: 240px`.
+4. Reduced motion - `transition-duration: 0` is unitless, so the parser drops it.
+
+My own branch adds 22 passing tests and breaks none.
+
+## Two blocking dependencies (Agent 1 / Agent 2)
+
+`src/profile.js` is correct but **not yet reachable**. Both halves are needed and
+I may edit neither file:
+
+1. **Agent 1, `server.js`**: add `'/profile.js': ['src/profile.js',
+   'text/javascript; charset=utf-8']` to `STATIC_FILES` (6 entries). Without it
+   the browser gets a 404.
+2. **Agent 2, `src/index.html`**: add `<script type="module" src="/profile.js">`
+   next to the existing `/app.js` tag.
+
+`tests/profile.test.js` asserts that the route and the script tag appear
+**together**, so exactly one of them is a test failure. I verified this is a real
+test, not a vacuous one: adding only the script tag produced two failures
+("referenced by the shell but is not a STATIC_FILES route", and "exists but
+server.js does not serve /profile.js yet").
+
+I also confirmed the allowlist assertions in `tests/visual.test.js` and
+`tests/redesign.test.js` now read `STATIC_FILES` itself instead of a literal
+count, as the handoff required.
+
+## Handover defect for Agent 2: duplicate profile handlers
+
+`src/app.js` lines 666-735 still contain the inline profile implementation while
+my module is also active. The handoff says Agent 2 keeps "the `#profile-panel`
+markup and the `#profile-button` wiring" and my module owns the logic, so some of
+this is deliberate. But the duplicated **close** path is a real bug, measured:
+
+- My Escape handler closes the panel and restores the previous tab (Help).
+- Agent 2's document-level Escape handler then runs on the same event. The panel
+  is already hidden, so `if (!profileOpen) return;` does not fire, and it calls
+  `switchView(previousView)` with its own stale `previousView`, overriding me.
+
+Measured result: open Profile from **Help**, press Escape, and the app lands on
+**Departures**. Focus correctly returns to `#profile-button`.
+
+Please delete the inline block once the module is wired, or tell my module to own
+the close path entirely. `openProfile()` now reads the visible tabpanel from the
+DOM so it recovers even when the shell opens the panel without telling it.
+
+## A real overlap I found and fixed
+
+Prompt item 4 asks that the chat launcher never covers Save or Cancel. Verified by
+element-from-point sweeps at 1440x900, 420x720, 375x667 and 320x640 across every
+scroll position.
+
+- At 320px the document is 329px wide (the known V12 overflow), so the fixed
+  launcher is pinned to the layout edge.
+- At one intermediate scroll position the launcher covered **7px of Cancel's 89px
+  right edge** (8% of the button; the centre stayed clickable).
+- Fixed inside my own module: at `max-width: 420px` `.pf-actions` now reserves
+  `padding-right: 104px`. Re-measured: **0 covered pixels at every scroll
+  position, 79px clearance.**
+
+Note `scroll-behavior: smooth` in the shell silently invalidates naive scroll
+measurements - `window.scrollTo` returns before the animation ends, so rects are
+read mid-flight. I set `scrollBehavior = 'auto'` for every measurement above. Two
+earlier "blocked button" readings were that artifact and were discarded.
+
+## A defect in my own module, found by browser testing
+
+Choosing a photo called `render()`, which rebuilds the form from `state.draft`
+without first reading the live fields, so **typing a name and then attaching a
+photo silently erased the name**. Fixed by capturing the draft before every
+re-render. Nothing in my unit tests caught this; it only appeared when driving the
+real file input.
+
+## What I could not verify
+
+- **Visual quality of the screenshots.** `view_image` is unavailable to me
+  ("vision is not supported by the current model"), so I can confirm each PNG has
+  real byte weight and that the DOM state at capture time was correct, but I
+  cannot judge spacing, contrast or aesthetics by eye. Treat the four shots in
+  `docs/profile-shots/` as evidence of state, not of polish.
+- **The end-to-end browser run happened against a throwaway probe server** (since
+  deleted) that served `src/` directly, because `/profile.js` is not a route yet.
+  Real-end-to-end confirmation needs the two wiring changes above.
+- Nothing about real people. All names and emails I used are invented test data,
+  typed into the form; nothing is prefilled or simulated.
+
+## Note on the "no personal data" line
+
+The handoff says "Invent nothing. No account, no sign-in, no saved bookings, **no
+personal data**", while the task requires a name, optional email and a stored
+photo. I read that as *no invented or simulated personal data*: the fields start
+empty (`emptyProfile()` is all empty strings and a null photo), nothing is
+prefilled, and everything stored is typed by the person and kept in this browser
+only. The honest scope note is retained. Please confirm that reading.
+
+## Screenshots
+
+`docs/profile-shots/`: `01-empty-profile.png`, `02-edit-form.png`,
+`03-saved-profile.png`, `04-saved-profile-narrow.png`.

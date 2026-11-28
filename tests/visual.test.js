@@ -19,6 +19,27 @@ const css = await read('src/styles.css');
 const app = await read('src/app.js');
 const flights = await read('src/flightSource.js');
 const fixturesJson = await read('data/fixtures/flights.simulated.json');
+const serverSource = await read('server.js');
+
+/**
+ * The routes server.js actually serves, read from STATIC_FILES.
+ *
+ * Deliberately parsed from the source rather than hard-coded: the allowlist
+ * grows when a new browser module is added, and a literal list would have to be
+ * "loosened" every time, which is how a real coverage check quietly dies.
+ */
+function staticFileRoutes() {
+  const start = serverSource.indexOf('STATIC_FILES');
+  assert.ok(start > -1, 'server.js must declare STATIC_FILES');
+  const closer = '}' + ';';
+  const end = serverSource.indexOf(closer, start);
+  assert.ok(end > start, 'STATIC_FILES must be a closed object literal');
+  const block = serverSource.slice(start, end);
+  const routes = new Set();
+  for (const match of block.matchAll(/'(\/[^']*)'\s*:/g)) routes.add(match[1]);
+  assert.ok(routes.size > 0, 'STATIC_FILES must declare at least one route');
+  return routes;
+}
 
 /** The brief's section 4 token table. Anything outside it is a substitution. */
 const BRIEF_TOKENS = {
@@ -547,15 +568,28 @@ test('h() still inserts text nodes only and expands dataset into data-* attribut
     'dataset must not be passed wholesale to setAttribute');
 });
 
-test('the 5-entry static allowlist is still satisfied by the shell', () => {
-  // server.js serves exactly these; a sixth browser file 404s and fails the suite.
-  const refs = [...html.matchAll(/(?:src|href)="(\/[^"]*)"/g)].map((m) => m[1]);
+test('every browser file the shell references is served by the static allowlist', () => {
+  // Asserted against STATIC_FILES itself rather than a literal list, so adding a
+  // module cannot silently pass. server.js serves only these routes, and an
+  // unlisted browser file 404s in production while every unit test still passes.
+  const allowed = staticFileRoutes();
+
+  assert.ok(allowed.has('/'), 'STATIC_FILES must serve the page at /');
+  assert.ok(allowed.has('/app.js'), 'STATIC_FILES must serve the app entry point');
+
+  const refs = [...html.matchAll(/(?:src|href)="(\/[^"]*)"/g)]
+    .map((m) => m[1])
+    .filter((ref) => !ref.startsWith('/#') && ref !== '/');
   for (const ref of refs) {
-    assert.ok(['/styles.css', '/app.js', '/matcher.js'].includes(ref) || ref.startsWith('/#') || ref === '/',
-      `unexpected browser file reference: ${ref}`);
+    assert.ok(allowed.has(ref),
+      `${ref} is referenced by the shell but is not a STATIC_FILES route`);
   }
+
+  // The favicon stays a data: URI; no binary asset may enter the allowlist.
   assert.ok(!/<link[^>]+href="\/[^"]*\.(png|jpg|svg|ico|woff2?)"/i.test(html),
-    'no new asset file may be added to the allowlist');
+    'no binary asset file may be added to the allowlist');
+  assert.ok(![...allowed].some((route) => /\.(png|jpg|svg|ico|woff2?)$/i.test(route)),
+    'STATIC_FILES must not serve binary assets');
 });
 
 test('this file adds tests and modifies none', async () => {

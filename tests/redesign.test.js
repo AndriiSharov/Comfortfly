@@ -51,7 +51,8 @@ test('every browser file referenced by the page is in the static allowlist', () 
     [...allowlistBlock.slice(0, allowlistBlock.indexOf('};')).matchAll(/'(\/[^']*)'/g)]
       .map((match) => match[1]),
   );
-  assert.ok(allowed.size >= 5, 'the static allowlist should be locatable');
+  assert.ok(allowed.has('/'), 'STATIC_FILES must serve the page itself');
+  assert.ok(allowed.has('/app.js'), 'STATIC_FILES must serve the app entry point');
 
   const referenced = new Set(
     [...html.matchAll(/(?:src|href)="(\/[^"]*)"/g)].map((match) => match[1]),
