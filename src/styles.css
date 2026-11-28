@@ -289,6 +289,15 @@ main {
 
 /* ---------- answer plane ---------- */
 
+/* The brief allows exactly two weights (2.3). A bare <strong> inherits the UA's
+   bold, which would introduce a third - so it is pinned to 600. This matters
+   because "not available" and "do not guess" carry real meaning here and must
+   stay heavy enough to scan, without shouting the way 700 does. */
+strong,
+b {
+  font-weight: 600;
+}
+
 .answer-plane {
   margin-top: 24px;
   border-top: 1px solid var(--rule);
@@ -451,8 +460,13 @@ main {
 }
 
 .disclosure-toggle {
+  display: inline-flex;
+  align-items: center;
+  /* WCAG 2.5.8 target size: the toggle was 35px tall, which is under the 44px
+     comfortable-touch minimum on a phone held one-handed in a terminal. */
+  min-height: 44px;
   margin-top: 12px;
-  padding: 6px 10px;
+  padding: 6px 12px;
   background: none;
   border: 1px solid var(--rule);
   border-radius: var(--radius);
@@ -785,7 +799,12 @@ main {
 }
 
 .chat-close {
-  padding: 4px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 12px;
   background: none;
   border: 1px solid var(--rule);
   border-radius: var(--radius);

@@ -223,6 +223,66 @@ ownership list. The two branches are deliberately disjoint (`src/**` versus
 
 ---
 
+## H-010 - 2026-11-28 - Coordinator - Redesign integrated; R-1 and R-2 resolved
+
+`codex/redesign-ui` (`fe2e804`) and `codex/redesign-review` (`bc55ddd`) are merged
+into `main`. The review branch already contained a merge of the UI branch, so
+merging UI then review produced no conflict and no duplicated work. Nothing was
+force-pushed or discarded.
+
+**R-1 (real defect) - fixed.** `openProfile()` called `focus()` on `#profile-panel`,
+a `<div>` with no `tabindex`. The call was a silent no-op: focus stayed on the
+button and `Tab` skipped the open panel, so A2 ("the panel opens and states its
+scope") was only half true. Added `tabindex="-1"`. The alternative - deleting the
+`focus()` call - was rejected: a dialog that nothing announces is worse than one
+that does.
+
+Verified in a live browser: `activeElement` is `#profile-panel` on open, `Escape`
+returns focus to `#profile-button` and hides the panel, and `Tab` moves out rather
+than being trapped. The `todo` test was promoted to an executing regression check
+and then **proved to gate**: removing the `tabindex` makes it fail.
+
+**R-2 (brief contradicted itself) - resolved.** Sections 2.2, 2.5, 4.2 and A7 gave
+four incompatible statements about shadows. Resolution: the rule is about what
+*kind* of element may elevate - content surfaces stay flat, functional overlays may
+float - not a count of elements. Two overlays open at once is legitimate. All four
+places were amended together, and the reasoning is recorded in brief section 12
+rather than edited in silently.
+
+**Four defects found during integration, all fixed:**
+
+1. `strong`/`b` had no rule, so the browser's default `700` leaked a third font
+   weight into a design that permits two. Found by measuring computed styles in a
+   browser, not by reading the CSS. Pinned to 600, with a test.
+2. The "Show sources" toggle was 35px tall - under the 44px comfortable-touch
+   minimum, on the control that reveals the evidence.
+3. The chat Close button was ~26px.
+4. Both sizing problems matter most in the intended context: one hand, bright
+   terminal, time pressure.
+
+**Checks actually run** (live browser, bundled Chromium, nothing inferred):
+
+| Check | Result |
+| --- | --- |
+| Suite | 51 passed, 0 failed, 0 skipped, 0 todo |
+| Chat vs main page parity | Identical question, status attribute, status label, body text, source list |
+| Disclosure above the fold at 320px | Visible at y=120 of 768; not in `<details>`; no `title` |
+| Overflow at 320/375/768/1280/1440 | None, closed or with the panel open |
+| Launcher vs Ask button at 320px | No overlap |
+| Reduced motion | Panel opens, focuses; transition 0s |
+| Mobile focus trap | 0 escapes over 14 `Tab` presses |
+| Passenger set | Pharmacy, flight status, `LH400`, cancellation, accessibility, ambiguity, visa decline, medical decline - all correct |
+| 502 source outage | Explicit error, picker hidden, no invented data |
+| `data-status` on all 11 cards | 7 verified / 3 uncertain / 1 unavailable, matching the data |
+| Service Point claim | Re-read the Fraport page: Terminal 1, Area B, Level 2, 06:00-22:00 - exact |
+
+**Not claimed.** Neither agent could see the interface: image input was unavailable,
+so every visual statement is a computed-style or geometry measurement. No
+screen-reader session ran. No real passengers. A human should look at it before the
+demo.
+
+---
+
 # TEAM HANDOFF - copy this block to Agent 2 (redesign implementation)
 
 Read `docs/DESIGN-BRIEF.md` on `codex/redesign-coordination` in full before

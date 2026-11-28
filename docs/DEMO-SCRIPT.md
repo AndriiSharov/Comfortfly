@@ -193,6 +193,50 @@ demo more when the presenter volunteers the gaps.
 
 ---
 
+## Step 8 - The "Ask AI" button, and why the label is a problem (40 s)
+
+Do this **last**, because it is the most likely thing a judge will notice on their
+own and ask about. Getting in front of it is worth more than the feature.
+
+1. Point at the bottom-left launcher without clicking it. Note the label: it says
+   **"Ask AI"**.
+2. Click it. The panel slides in from the left. **Before touching anything else,
+   read the sentence under the title out loud:**
+
+   > "Sourced answer matcher - not generative AI. Answers come from pre-written
+   > cards checked against official sources. It will decline rather than guess."
+
+3. Type the *same* pharmacy question into the chat that you used in step 2. Compare
+   the two: same question text, same status label, same answer wording, same four
+   sources behind "Show sources".
+
+> "The button says Ask AI because that is the product label we were asked for. It
+> is not an AI. It is the same deterministic matcher and the same pre-written
+> cards, which is why the answer is identical on both surfaces - and why you can
+> see exactly which page each sentence came from. Calling it AI and then quietly
+> hoping nobody checks would have been the dishonest version of this demo."
+
+4. Press `Escape`. Focus returns to the launcher - worth showing, because it is the
+   difference between a panel that is *part of* the application and one bolted on.
+
+## Step 9 - The profile button (20 s)
+
+1. Click the circular **P** in the top-right. A small popover opens.
+2. Read the first line: *"No sign-in. No account. Nothing you type here is stored or
+   sent anywhere."* Then the list: airport, 11 sourced topics, the date the content
+   was checked, and the flight-data mode (simulated).
+3. Press `Escape` - focus returns to the button.
+
+> "This is deliberately not a profile menu. There is no account here, so 'My trips'
+> and 'Settings' would have been props. What it does instead is tell you the four
+> facts about this session you might otherwise have to guess."
+
+If a judge asks why it is a profile *button* at all: because it was a requirement,
+and the honest way to satisfy it is to make it describe the session rather than
+invent a user.
+
+---
+
 ## If something goes wrong
 
 | Symptom | Response |
@@ -201,3 +245,5 @@ demo more when the presenter volunteers the gaps.
 | Page loads but no answers | The API failed; reload. This is the designed decline path, not a crash. |
 | Fonts or layout look wrong | Browser zoom; check `http://localhost:4173` not a `file://` path |
 | A citation 404s | Say so and show the evidence ledger instead - do not improvise a claim |
+| Chat panel does not open | Check the console for a script error; the panel is plain DOM, so a failure here is a bug, not a graceful degradation |
+| Asked "is this really AI?" | No. Say so plainly and show the panel disclosure. Do not hedge. |

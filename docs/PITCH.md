@@ -1,4 +1,4 @@
-﻿# PITCH (short)
+# PITCH (short)
 
 ## The problem
 
@@ -40,9 +40,10 @@ simulated on the payload, in the panel heading, and in the page header.
 
 Not claims - things that actually ran:
 
-- **32 automated tests pass** (`npm test`), covering the answer contract, source
-  dates, authoritative-host rules, rights conditionality, matcher behaviour, and
-  the server's outage contract.
+- **51 automated tests pass** (`npm test`: 51 passed, 0 failed, 0 skipped, 0 todo),
+  covering the answer contract, source dates, authoritative-host rules, rights
+  conditionality, matcher behaviour, the server's outage contract, and the
+  redesign's accessibility and honesty requirements.
 - **22 manually executed browser checks pass**, including a genuine ambiguous
   question, an unsupported question, unknown flight and missing-gate states, a
   keyboard-only run of the full journey, and 375 / 768 / 1280 px layouts with no
@@ -67,6 +68,32 @@ Not claims - things that actually ran:
   HTTP 502 with no flight data, and the UI degrades to an explicit error. That is
   tested, not mocked.
 
+- **The redesign was measured, not eyeballed.** A second round of browser checks
+  confirmed: the chat panel and the main page return byte-identical answers, status
+  labels and source lists for the same question; the AI disclosure is visible
+  without scrolling on a 320px screen; no horizontal overflow at 320 / 375 / 768 /
+  1280 / 1440px; the mobile panel held focus through 14 `Tab` presses; reduced
+  motion still opens the panel and moves focus; and a regression check for a
+  focusable popover fails if the fix is removed. Two of those checks caught real
+  defects - a `focus()` call that was a no-op on a non-focusable `<div>`, and a
+  third font weight leaking in from an unstyled `<strong>`.
+
+## The "Ask AI" button is not AI
+
+One thing has to be said out loud rather than discovered by a judge.
+
+The launcher is labelled **"Ask AI"** because that is the product label we were
+asked for. The engine is a deterministic keyword matcher over pre-written cards.
+There is no model, no network call, and no generation. The panel states this in a
+sentence under its title, visible without scrolling, and the main page repeats a
+close paraphrase under the input.
+
+That was a design decision, not an afterthought. A passenger who believes they are
+talking to a model will read an invented gate number as an authoritative one. The
+honest version of "AI" here is: it answers from checked sources, and it declines
+rather than guesses. We would rather ship a labelled matcher than an unlabelled
+imitation.
+
 ## Limitations, stated plainly
 
 - No live flight data. The flight strand is a verification route plus simulated
@@ -76,6 +103,10 @@ Not claims - things that actually ran:
   labelled `uncertain` and carry a warning, not a silent caveat.
 - No real passenger testing. None is claimed.
 - The matcher is keyword-based, so unusual phrasing can miss a topic.
+- The redesign was verified by computed-style measurement and scripted interaction.
+  **Nobody assessed it visually** - the model reviewing it could not see images - so
+  no claim is made about how it looks, only that the stated rules hold and the
+  behaviour is correct. Screen-reader output was likewise not tested.
 
 ## Logical next steps
 

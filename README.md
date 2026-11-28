@@ -1,4 +1,4 @@
-﻿# Ask the Airport - Frankfurt (FRA)
+# Ask the Airport - Frankfurt (FRA)
 
 A prototype for **Challenge #6: Ask the Airport**. It helps a passenger at
 Frankfurt Airport make one decision: *my flight is disrupted and I am already at
@@ -22,7 +22,7 @@ install, no account, and no API key.
 ```bash
 node --version     # expect v20.11.0 or newer
 npm start          # -> http://localhost:4173
-npm test           # 32 tests
+npm test           # 51 tests
 ```
 
 **Windows note:** `npm` may fail under the default PowerShell execution policy
@@ -59,6 +59,86 @@ Each answer card renders the same shape:
 There is no model in the loop. Routing is keyword-weighted and deterministic, and
 `npm test` asserts the same question always produces the same answer. An LLM that
 invents a gate number is precisely the failure mode this challenge penalises.
+
+---
+
+## Interface
+
+The interface is designed as an airport wayfinding surface rather than a dashboard:
+one type family, two weights, one accent colour reserved for things you can click,
+status carried by a left rule plus a word label, and hairlines instead of shadows.
+The full specification, including the resolutions of two review findings, is
+[`docs/DESIGN-BRIEF.md`](docs/DESIGN-BRIEF.md).
+
+Two controls deserve a specific warning, because their labels could mislead:
+
+**The "Ask AI" button.** A launcher in the bottom-left opens a slide-out chat
+panel. It is labelled "Ask AI" because that is the requested product label - but
+**there is no AI in the loop**. It calls the same deterministic matcher over the
+same pre-written cards as the main page, and it produces byte-identical answers,
+statuses and source lists. The panel says so, in a sentence that sits below its
+title and is visible without scrolling:
+
+> Sourced answer matcher - not generative AI. Answers come from pre-written cards
+> checked against official sources. It will decline rather than guess.
+
+That statement is a requirement, not decoration: it is acceptance criterion A5, it
+is asserted by an automated test, and a close paraphrase also appears on the main
+page under the input.
+
+**The profile button.** A circular button in the top-right, labelled "About this
+session", opens a small popover. It is **not** an account menu. There is no
+sign-in, no saved booking, and nothing is stored or sent anywhere, so the popover
+says exactly that and then lists only facts that are true of the running session:
+the airport, how many sourced topics loaded, the date the content was checked, and
+the flight-data mode. A "My trips / Settings" menu would have been a fabricated
+feature.
+
+```
+[FRA] Ask the Airport              [status strip]  [ P ]   <- profile, top-right
+  What do you need right now?
+  [ question ................................ ] [ Ask ]
+  Answer matcher, not a chatbot - 11 sourced topics
+  [ example ] [ example ] [ example ]
+  ---- answer plane -------------------------------------
+  ---- flight board (only for flight questions) ---------
+  ---- coverage -----------------------------------------
+                                                    [ Ask AI ]  <- launcher, bottom-left
+```
+
+Keyboard: the skip link goes to the question box; the answer receives focus after a
+result renders; `Escape` closes the chat panel and returns focus to the launcher;
+`Escape` closes the profile popover and returns focus to the profile button. On
+mobile the chat panel covers the viewport and traps focus; on desktop it does not,
+because the page behind it is still usable.
+
+### Regression checks run against the redesigned interface
+
+Measured in a live browser (bundled Chromium), not inferred from reading the CSS.
+The "pass" column is what was actually observed.
+
+| Check | Result |
+| --- | --- |
+| Profile panel opens with focus inside it (`tabindex="-1"` added) | Pass - `activeElement` is `#profile-panel`, `tabIndex` -1 |
+| `Escape` closes profile and restores focus | Pass - focus returns to `#profile-button`, panel hidden |
+| Profile panel does not trap focus | Pass - `Tab` moves out to the document |
+| Chat panel opens with focus in the composer | Pass - `activeElement` is `#chat-input` |
+| Disclosure visible without scrolling | Pass - bottom edge at y=120 of a 768px viewport, not in `<details>`, no `title` attribute |
+| Chat and main page agree (A6) | Pass - identical question, status attribute, status label and body text for the pharmacy question; source lists identical after expanding |
+| Source toggle height | Pass - 44px (was 35px) |
+| Chat close button height | Pass - 44px |
+| No horizontal overflow | Pass - 320 / 375 / 768 / 1280 / 1440px, `scrollWidth == clientWidth` in every case, including with the panel open |
+| Launcher does not overlap the Ask button | Pass - at every width above; launcher stays at x=16, y=658 |
+| Reduced motion | Pass - panel still opens and focuses; `transitionDuration` 0s; nothing depends on the animation |
+| Mobile focus trap | Pass - 0 escapes over 14 `Tab` presses inside the panel |
+| Status carried by text, not colour alone | Pass - every card renders a word label ("Verified against an official source" etc.) plus `data-status` |
+| No gradient, no decorative icons | Pass - zero elements with a gradient background |
+| Elevation confined to overlays | Pass - exactly three shadowed elements: `#profile-panel`, `#chat-panel`, `#chat-launcher` |
+| Two font weights only | Pass - computed weights are exactly 400 and 600 (a `<strong>` default of 700 was found and fixed) |
+| Skip link | Pass - first `Tab` reaches it; `Enter` moves focus to `#question-input` |
+
+Not measured: how any of this is *announced* by a screen reader. No assistive
+technology session was run, so nothing here is a screen-reader claim.
 
 ---
 
@@ -161,13 +241,42 @@ Full claim-by-claim record: **[docs/EVIDENCE-LEDGER.md](docs/EVIDENCE-LEDGER.md)
 
 ### Automated - `npm test`
 
-**32 passed, 0 failed** (last run 2026-11-28, Node v26.13.1).
+**51 passed, 0 failed, 0 skipped, 0 todo** (last run 2026-11-28, Node v26.13.1).
 
 | Suite | Covers |
 | --- | --- |
 | `tests/content.test.js` | Answer contract completeness; unique ids; non-verified statuses must explain themselves; card sources resolve to the inventory with matching URLs and dates; freshness never faked from access date; https + authoritative-host allowlist; rights wording conditional with no money promises; flight card presents no invented data; declined topics declared |
 | `tests/matcher.test.js` | Pharmacy; flight status incl. `LH 400`; a bare flight number (`LH400`); a bare flight number not displacing a topical match; gate/boarding questions not mistaken for cancellation; cancellation; delay vs cancellation; accessibility incl. "walking frame"; medical wording reaching first aid while symptoms/dosage stay declined; unsupported declines; a genuine tie; unmatched; empty input; determinism; suggestion quality |
 | `tests/server.test.js` | Real server on port 4399: shell and content served; simulated payload labelled; `?mode=live` returns 502 with no fabricated flights; 405 / 404; fixture stale, missing and conflict semantics; unknown mode rejected loudly |
+| `tests/redesign.test.js` | Redesign integrity and brief compliance. Group A holds on any branch: every browser file is in the static allowlist; the two asserted shell strings survive; answer wording has one source of truth; answer text is inserted as text not HTML; no card can render without `data-status`. Group B binds the brief: no gradients; elevation only on overlays; one radius token, two weights; tabular figures and a capped measure; dark mode and reduced motion; the profile control states its real scope; the launcher is labelled and not a pill; the disclosure is present and un-collapsed; **the profile panel is focusable before it is focused (R-1 regression)**; the popover does not trap focus and restores it; the sources toggle is a labelled, state-bearing button; 44px touch targets; the chat and the page share one answer path |
+
+### Redesign review, and what it changed
+
+Agent 3 reviewed the implementation against `docs/DESIGN-BRIEF.md` independently
+and found three things worth recording; a fourth came out of my own integration
+pass. All are in [`docs/REDESIGN-REVIEW.md`](docs/REDESIGN-REVIEW.md) or the brief.
+
+1. **R-1 (real defect, fixed).** The profile popover called `focus()` on a `<div>`
+   with no `tabindex`. The call was a silent no-op, so `Tab` skipped past the open
+   panel. Fixed with `tabindex="-1"`; the pending test was promoted to an
+   executing regression check, and I verified it fails if the attribute is removed.
+2. **R-2 (brief contradicted itself, resolved).** The brief said "at most one
+   elevation level" in one place and "the only element allowed any elevation is the
+   chat panel" in another, while also granting the profile popover an elevation.
+   Resolved as: content surfaces stay flat, functional overlays may elevate. The
+   rule is about what *kind* of element may float, not how many. Sections 2.2, 2.5
+   and A7 were amended together so the brief and the test now agree.
+3. **Two of Agent 3's own tests were wrong** and were recorded rather than quietly
+   patched: one counted shadow *declarations* instead of elements, and one flagged
+   the required honesty sentence "No sign-in. No account." as the defect.
+4. **A third font weight** (700, from an unstyled `<strong>`) was found by measuring
+   computed styles in a browser, not by reading the CSS. Pinned to 600 and covered
+   by a test.
+
+I also raised two touch targets to 44px: the "Show sources" toggle was 35px and the
+chat Close button about 26px. Both are one-handed targets in a bright, crowded
+terminal, which is the exact condition this prototype is designed for.
+
 
 ### Manual, in a real browser
 
@@ -292,7 +401,7 @@ data/intents.json             routing table + deliberately declined topics
 data/sources.json             source inventory (16 sources)
 data/answers/*.json           11 answer cards
 data/fixtures/                simulated flight fixtures
-tests/                        32 tests
+tests/                        51 tests
 docs/EVIDENCE-LEDGER.md       claim-by-claim source record
 PROJECT_BRIEF.md              scope, acceptance criteria, ownership
 TEAM_STATUS.md                team overview and current stage

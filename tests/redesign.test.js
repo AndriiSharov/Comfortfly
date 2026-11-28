@@ -115,15 +115,15 @@ test('no gradient background is used as the visual idea (brief 2.2, A7)', REDESI
 });
 
 test('elevation is confined to genuinely floating overlays (A7, brief 2.5)', REDESIGN, () => {
-  // NOTE - the brief contradicts itself here, and the contradiction is recorded
-  // in docs/REDESIGN-REVIEW.md as finding R-2 rather than silently resolved:
-  //   A7 .................. "no shadow on more than one element"
-  //   section 2.5 ......... "the only element allowed any elevation is the chat panel"
-  //   section 4.2 ......... the profile panel gets "one elevation level"
-  // A7 and 2.5 cannot both hold while 4.2 stands, because 4.2 grants the profile
-  // panel an elevation of its own. Section 2.2 states the actual concern -
-  // "drop shadows on every surface" - so this test enforces that: content
-  // surfaces must be flat, and only a viewport-fixed overlay may float.
+  // R-2 (resolved 2026-11-28, brief section 12). As issued the brief said three
+  // different things: 2.2 "at most one elevation level", 2.5 "the only element
+  // allowed any elevation is the chat panel", 4.2 the profile panel gets "one
+  // elevation level", A7 "no shadow on more than one element". 2.5 and A7 literally
+  // forbid what 4.2 requires.
+  //
+  // Resolution: the rule is about what KIND of element may elevate, not a count.
+  // Content surfaces stay flat; functional overlays may float. Sections 2.2, 2.5
+  // and A7 were amended to say that, so this test and the brief now agree.
   const shadowOwners = [...cssLive.matchAll(/([^{}]+)\{[^{}]*box-shadow\s*:/g)]
     .map((match) => match[1].trim().split('\n').pop().trim())
     .filter(Boolean);
@@ -131,9 +131,11 @@ test('elevation is confined to genuinely floating overlays (A7, brief 2.5)', RED
   assert.ok(shadowOwners.length <= 3,
     `at most the chat panel, the profile panel and the launcher may elevate; found ${shadowOwners.length}: ${shadowOwners.join(', ')}`);
 
-  // Every shadowed selector must be a fixed-position overlay. Content that sits
-  // in the document flow - cards, sections, the header, the flight board - must
-  // separate with a hairline, which is the whole point of the direction.
+  // Every shadowed selector must be a functional overlay the passenger can
+  // dismiss - the chat panel, the profile popover, the launcher. Content that
+  // sits in the document flow separates with a hairline, which is the point of
+  // the direction. This check is about kind, not count: two overlays open at
+  // once is a legitimate state, not a violation.
   for (const selector of shadowOwners) {
     const rule = cssLive.slice(cssLive.lastIndexOf('{', cssLive.indexOf(`${selector} {`)) + 1);
     const block = cssLive.slice(cssLive.indexOf(`${selector} {`), cssLive.indexOf('}', cssLive.indexOf(`${selector} {`)));
@@ -171,6 +173,13 @@ test('one radius token, one type family, two weights (brief 2.3, 2.5)', REDESIGN
     assert.match(weight, /^(?:400|600|normal|bold|inherit|var\([^)]*\))$/,
       `font weight ${weight} is outside the 400/600 pair the brief allows`);
   }
+
+  // A bare <strong> renders at the UA default 700, which is a third weight the
+  // stylesheet never declares - found in a live browser, not by reading the CSS.
+  // The markup uses <strong> for "not available" and "will not guess", so the
+  // element has to be pinned explicitly or the two-weight rule is only nominal.
+  assert.match(cssLive, /strong\s*,\s*b\s*\{[^}]*font-weight:\s*600/,
+    '<strong>/<b> must be pinned to 600; the UA default of 700 is a third weight');
 });
 
 test('the design tokens and status colours exist (brief 2.4)', REDESIGN, () => {
@@ -252,28 +261,51 @@ test('the AI disclosure is present and not hidden (A5, brief 5.3)', REDESIGN, ()
     'the disclosure must not be collapsed behind a summary element');
 });
 
-// R-1 is a CONFIRMED defect in Agent 2's implementation, observed in the browser:
-// `profilePanel.focus()` is called on a <div> with no tabindex, so the call does
-// nothing, focus stays on the button, and Tab skips past the open panel.
-// It is marked `todo` rather than left failing so that Agent 1 can merge this
-// branch without a red suite while the fix decision is made. Node reports it as
-// a known-pending item; when `src/app.js` sets a tabindex the assertion passes
-// and this entry should be promoted to a normal test. See docs/REDESIGN-REVIEW.md.
-test('a focusable container is given a tabindex before it is focused (R-1)',
-  { todo: 'R-1: profile panel receives focus() without a tabindex - fix pending Agent 1 decision' },
-  () => {
-    const markup = `${html}\n${app}`;
-    const focusTargets = [...app.matchAll(/(\w+[Pp]anel)\.focus\(/g)].map((m) => m[1]);
-    assert.ok(focusTargets.length > 0, 'expected at least one panel focus() call to audit');
+// R-1 (fixed 2026-11-28, brief section 12). As delivered, `profilePanel.focus()`
+// was called on a <div> with no tabindex, so the call did nothing: focus stayed
+// on the button and Tab skipped past the open panel. `src/index.html` now sets
+// tabindex="-1". This test was previously a `todo`; it now executes and would fail
+// if the tabindex were removed, so the defect cannot silently return.
+test('a focusable container is given a tabindex before it is focused (R-1, A2)', REDESIGN, () => {
+  const focusTargets = [...app.matchAll(/(\w+[Pp]anel)\.focus\(/g)].map((m) => m[1]);
+  assert.ok(focusTargets.length > 0, 'expected at least one panel focus() call to audit');
 
-    for (const name of new Set(focusTargets)) {
-      const madeFocusable = new RegExp(`${name}\\.setAttribute\\(\\s*'tabindex'`).test(app)
-        || new RegExp(`${name}\\.tabIndex\\s*=`).test(app);
-      assert.ok(madeFocusable,
-        `${name}.focus() is called but the element is never given a tabindex; `
-        + 'a <div> without tabindex cannot receive focus, so the call is a silent no-op');
-    }
-  });
+  const ids = { profilePanel: 'profile-panel', chatPanel: 'chat-panel' };
+
+  for (const name of new Set(focusTargets)) {
+    const madeFocusable = new RegExp(`${name}\\.setAttribute\\(\\s*'tabindex'`).test(app)
+      || new RegExp(`${name}\\.tabIndex\\s*=`).test(app)
+      || (ids[name] && new RegExp(
+        `<[^>]*id="${ids[name]}"[^>]*tabindex="-1"|tabindex="-1"[^>]*id="${ids[name]}"`).test(html));
+
+    assert.ok(madeFocusable,
+      `${name}.focus() is called but the element is never given a tabindex; `
+      + 'a <div> without tabindex cannot receive focus, so the call is a silent no-op');
+  }
+});
+
+test('the profile popover does not trap focus and restores it to the button (A2)', REDESIGN, () => {
+  // The brief requires a popover, not a focus-trapping dialog (4.2). Focus must
+  // return to the button on Escape, then the panel must be hidden - otherwise a
+  // focused-but-hidden element swallows the next Tab press.
+  const closeProfile = app.slice(app.indexOf('function closeProfile'));
+  const body = closeProfile.slice(0, closeProfile.indexOf('\n}'));
+
+  assert.match(body, /profileButton\.focus\(\)/,
+    'closeProfile must return focus to the profile button');
+  assert.match(body, /refocus/,
+    'focus restoration must be conditional: a click-outside dismissal should not yank focus');
+
+  // Escape is the path that must refocus.
+  const escapeBlock = app.slice(app.indexOf("event.key !== 'Escape'"));
+  assert.match(escapeBlock.slice(0, 400), /closeProfile\(true\)/,
+    'Escape must close the profile panel and restore focus');
+
+  // No focus trap: the profile panel must not appear in the Tab-wrapping handler
+  // that the modal chat panel uses.
+  assert.ok(!/profilePanel[\s\S]{0,80}(preventDefault|first\.focus)/.test(app),
+    'the profile popover must not trap focus; only the full-screen mobile chat panel does');
+});
 
 test('a disclosed sources toggle is used instead of dropping sources (A6)', REDESIGN, () => {
   // The chat condenses sources behind a disclosure. That is allowed, but the
@@ -289,6 +321,19 @@ test('a disclosed sources toggle is used instead of dropping sources (A6)', REDE
   // not a different or shorter one.
   assert.match(app, /collapseSources/,
     'source collapsing must be an option on the shared renderer, not a separate path');
+});
+
+test('interactive controls meet the 44px touch target (A3, brief 6)', REDESIGN, () => {
+  // The sources toggle shipped at 35px tall and the chat close button at ~26px.
+  // In a terminal, on a phone, one-handed, under time pressure, that is a miss.
+  // 44px is the comfortable-touch minimum the brief's mobile section implies.
+  for (const selector of ['.disclosure-toggle', '.chat-close']) {
+    const start = cssLive.indexOf(`${selector} {`);
+    assert.ok(start !== -1, `${selector} should exist in the stylesheet`);
+    const block = cssLive.slice(start, cssLive.indexOf('}', start));
+    assert.match(block, /min-height:\s*44px/,
+      `${selector} must set min-height: 44px; a sub-44px target is hard to hit on a phone`);
+  }
 });
 
 test('the chat panel and the page share one answer path (A6)', REDESIGN, () => {

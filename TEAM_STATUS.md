@@ -4,7 +4,7 @@ Owner: Agent 1. Updated: 2026-11-28.
 
 ## Where the project is
 
-**Stage: redesign - design brief published, Agents 2 and 3 cleared to start.**
+**Stage: redesign integrated and documented. Awaiting push.**
 
 The functional prototype is complete and integrated on `main` at `028e37d`
 (pushed and verified). The current phase is a substantial visual redesign:
@@ -25,9 +25,9 @@ The binding specification is **`docs/DESIGN-BRIEF.md`** on branch
 | Sources in inventory | 16, all opened and read on 2026-11-28; all 16 URLs re-requested and HTTP 200 |
 | Live flight data | None available. Flight cards are simulated and labelled as such. |
 | Answer mechanism | Deterministic keyword matcher over pre-written cards. **Not a generative model** - see below. |
-| Automated tests | 32 passing on `main` (`node --test "tests/*.test.js"`) |
-| Integrated commits (functional) | `3d94edd` (research), `dd41ece` (prototype), `028e37d` (integration fixes) |
-| Repository state | `main` = `origin/main`, in sync and clean. `main` carries the functional prototype (`028e37d`), the redesign brief, and these status updates. Redesign implementation and review work is on separate branches. |
+| Automated tests | **51 passing, 0 failed, 0 skipped, 0 todo** (`node --test "tests/*.test.js"`) |
+| Integrated commits | `3d94edd` (research), `dd41ece` (prototype), `028e37d` (integration fixes), `fe2e804` (redesign UI), `bc55ddd` (redesign review) |
+| Repository state | `main` = `origin/main`, in sync and clean. `main` carries the functional prototype (`028e37d`), the redesign brief, and these status updates. Redesign merged on top. |
 
 ## The honesty constraint that shapes this phase
 
@@ -63,14 +63,12 @@ was wrong and is corrected in `HANDOFFS.md` H-008.
 
 ## What is left
 
-1. Agent 2 implements on `codex/redesign-ui` against `docs/DESIGN-BRIEF.md`.
-2. Agent 3 reviews and tests on `codex/redesign-review` against A1-A12, without
-   editing `src/**`.
-3. Agent 1 integrates both branches, re-runs the full suite plus browser checks,
-   and updates `README.md`, `docs/DEMO-SCRIPT.md`, `docs/PITCH.md`, and the
-   evidence ledger.
+1. Push `main`.
+2. Have a human look at the interface before the demo. Neither agent could see it:
+   both reviewed by computed-style measurement and scripted interaction, so the
+   stated rules are verified but the visual result is unassessed.
 
-Optional, if time remains after the redesign: a human check of EUR-Lex CELEX
+Optional, if time remains: a human check of EUR-Lex CELEX
 32004R0261 (F-003); replacing the archived page behind the three `uncertain` cards;
 wiring a twelfth card to the unused reduced-mobility parking source (F-004).
 

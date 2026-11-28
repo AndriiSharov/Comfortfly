@@ -92,7 +92,7 @@ That gives concrete, reviewable rules rather than taste.
 Banned, and Agent 3 may reject the work for any of these:
 
 - gradient backgrounds as the primary visual idea (the current header gradient goes);
-- drop shadows on every surface - **at most one elevation level in the page**;
+- drop shadows on every surface - **content surfaces must stay flat; only functional overlays may elevate** (see 2.5);
 - a card per content block ("floating cards everywhere");
 - marketing copy larger than the answer text;
 - a badge or pill on every row - **status is expressed by one channel, not four**;
@@ -150,9 +150,13 @@ terminals are bright and passengers use phones at full brightness.
 - 4px base scale: 4, 8, 12, 16, 24, 32, 48.
 - **One radius token:** `8px`. No pills except the chat launcher and the profile
   avatar, which are circular by convention.
-- **Hairlines, not shadows.** Separation comes from a 1px `--rule` line. The only
-  element allowed any elevation is the chat panel, because it genuinely floats
-  above the page.
+- **Hairlines, not shadows.** Separation between content comes from a 1px
+  `--rule` line, never a shadow. **Content surfaces stay flat.** A shadow is
+  permitted only on an element that genuinely floats above the page and can be
+  dismissed: the chat panel, the profile popover, the chat launcher. The rule is
+  about *what kind* of element may elevate, not a count of how many may - two
+  overlays open at once is not a violation. Use at most two shadow *values* in
+  the stylesheet and reuse them.
 
 ---
 
@@ -424,12 +428,12 @@ Agent 3 reviews against these. Each is pass/fail with evidence.
 | # | Criterion |
 | --- | --- |
 | A1 | Profile button is in the top-right of the header, reachable by keyboard, with an accessible name stating its real scope. |
-| A2 | Profile panel opens, states honestly that no account or storage exists, closes on `Escape`, and returns focus. |
+| A2 | Profile panel opens with focus moved into the panel, states honestly that no account or storage exists, closes on `Escape`, and returns focus to the profile button. |
 | A3 | "Ask AI" launcher is in the bottom-left, fixed, and does not overlap content at 320px width. |
 | A4 | Clicking it opens a slide-out panel; `Escape` closes it and returns focus to the launcher. |
 | A5 | The AI disclosure is visible in the panel without scrolling. |
 | A6 | The same question asked in the chat panel and on the main page shows the same answer and the same status. |
-| A7 | No gradient background, no shadow on more than one element, no decorative icons. |
+| A7 | No gradient background, no decorative icons, and **no shadow on any content surface**. Elevation is confined to functional overlays (chat panel, profile popover, chat launcher). See 2.5. |
 | A8 | Status is conveyed by text as well as colour (check a greyscale screenshot). |
 | A9 | No horizontal overflow at 320 / 375 / 768 / 1280 / 1440px. |
 | A10 | `prefers-reduced-motion` removes animation without breaking any state change. |
@@ -447,3 +451,39 @@ Agent 3 reviews against these. Each is pass/fail with evidence.
 - Nothing is deployed. Nothing is pushed to a public host.
 - The redesign is not validated with real passengers. No usability claim may be
   made without real participants.
+
+---
+
+## 12. Amendments during integration (Agent 1, 2026-11-28)
+
+Two review findings changed this brief. They are recorded here rather than
+silently edited into the sections above, so the brief keeps its audit trail.
+
+### R-2 - the elevation rule contradicted itself
+
+As issued, the brief said three different things: 2.2 "at most one elevation level
+in the page", 2.5 "the only element allowed any elevation is the chat panel", 4.2
+the profile panel gets "one elevation level", and A7 "no shadow on more than one
+element". Read literally, 2.5 and A7 forbid what 4.2 requires.
+
+**Resolution:** the rule is about *what kind of element* may elevate, not a count
+of elements. Content surfaces stay flat; functional overlays may use restrained
+elevation. Sections 2.2, 2.5 and A7 are rewritten to say that consistently.
+Rationale: two overlays open simultaneously is a legitimate state, and an
+"at most one shadowed element" rule would make the design fail by doing something
+correct.
+
+### R-1 - the profile popover could not receive focus
+
+`openProfile()` calls `profilePanel.focus()`, but `#profile-panel` was a `<div>`
+with no `tabindex`, so the call was a silent no-op: focus stayed on the button and
+`Tab` skipped past the open panel. A2 required focus to move into the panel.
+
+**Resolution:** `tabindex="-1"` on `#profile-panel`, which is the standard
+treatment for a programmatically focused container. A2 now states the requirement
+explicitly. The alternative - deleting the `focus()` call - was rejected because
+it would leave a dialog that nothing announces.
+
+**Not claimed:** screen-reader behaviour. No assistive-technology session was run,
+so the project reports what was measured (focus lands on the panel; `Escape`
+returns focus to the button) and nothing about how a screen reader announces it.
