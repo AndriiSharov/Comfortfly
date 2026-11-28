@@ -50,7 +50,23 @@ const state = {
   root: null,
   wired: false,
   lastPhraseId: null,
+  // The shell ships the section heading inside the mount point. It is kept in
+  // this array while the picker or a phrase card occupies the root, so the
+  // section never loses the title it is labelled by.
+  heading: [],
 };
+
+/**
+ * Replace the root's content, keeping the shell's heading.
+ *
+ * A plain replaceChildren() here removed the very <h3> the section names itself
+ * with, so "Show airport staff" vanished the moment the module booted and the
+ * region became an unnamed landmark. The heading is the shell's, not ours, so it
+ * is set aside and re-attached ahead of whatever we render.
+ */
+function swapContent(...nodes) {
+  state.root.replaceChildren(...state.heading, ...nodes);
+}
 
 /* ----------------------------------------------------------------- render */
 
@@ -80,6 +96,16 @@ function buildPicker() {
   return [head, choices];
 }
 
+/**
+ * The visible title. Only used when the mount point has no heading of its own,
+ * so a shell that already labels the section never gets a duplicate title.
+ */
+function buildTitle() {
+  const title = make('h3', 'staff-title', 'Show airport staff');
+  title.id = 'staff-heading';
+  return title;
+}
+
 function buildPhrase(phrase) {
   const backRow = make('p', 'staff-back-row');
   const back = make('button', 'staff-back', 'Back');
@@ -105,7 +131,7 @@ function buildPhrase(phrase) {
 /* ------------------------------------------------------------------ views */
 
 function showPicker({ focusFirst = true } = {}) {
-  state.root.replaceChildren(...buildPicker());
+  swapContent(...buildPicker());
   if (focusFirst) {
     const first = state.root.querySelector('.staff-choice');
     if (first) first.focus();
@@ -121,7 +147,7 @@ function showPicker({ focusFirst = true } = {}) {
  */
 function backToPicker(announceText) {
   const id = state.lastPhraseId;
-  state.root.replaceChildren(...buildPicker());
+  swapContent(...buildPicker());
   const target = id ? state.root.querySelector(`[data-staff-phrase="${id}"]`) : null;
   (target ?? state.root.querySelector('.staff-choice'))?.focus();
   const announce = live();
@@ -129,7 +155,7 @@ function backToPicker(announceText) {
 }
 
 function showPhrase(phrase) {
-  state.root.replaceChildren(...buildPhrase(phrase));
+  swapContent(...buildPhrase(phrase));
   const card = state.root.querySelector('[data-staff-card]');
   if (card) card.focus();
   const announce = live();
@@ -273,6 +299,22 @@ export function initStaffPhrases({ mount } = {}) {
   if (!root) return null;
   state.root = root;
   root.classList.add('staff-root');
+
+  // Adopt the shell's heading rather than deleting it. If the mount point has
+  // none, supply one so the section is never unlabelled and its aria-labelledby
+  // always resolves to a real element.
+  state.heading = [...root.children].filter((node) => node.tagName === 'H3');
+  if (!state.heading.length) {
+    // Only reuse the id when nothing else in the document already claims it.
+    const title = buildTitle();
+    if (document.getElementById(title.id)) title.id = 'staff-heading-fallback';
+    state.heading = [title];
+    if (!root.getAttribute('aria-labelledby')) root.setAttribute('aria-labelledby', title.id);
+    else if (!document.getElementById(root.getAttribute('aria-labelledby'))) {
+      root.setAttribute('aria-labelledby', title.id);
+    }
+  }
+
   wireOnce();
   showPicker({ focusFirst: false });
   return { showPicker, showPhrase, phrases: PHRASES };
