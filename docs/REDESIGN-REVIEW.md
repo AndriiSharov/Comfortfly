@@ -2,419 +2,425 @@
 
 Owner: **Agent 3** (testing and review).
 Branch: `codex/redesign-review`, cut from `codex/redesign-coordination`.
-Reviews: `docs/DESIGN-BRIEF.md` (binding) and Agent 2's `codex/redesign-ui`.
-Status: **test plan written while Agent 2 implements. Results pending.**
+Reviewed: `codex/redesign-ui` @ **`fe2e804`** - "redesign the interface as a departure board, not a dashboard".
+Status: **review complete against the real implementation.**
 
-This file is the review record, not a summary. Every acceptance criterion gets a
-row with what was done, expected, actual, and a verdict. A criterion that could not
-be exercised is recorded as **not tested** with the reason. Nothing is marked pass
-by inference from code reading alone where a browser check is possible.
-
----
-
-## 0. Rules this review operates under
-
-1. `tests/**` is **additive only**. No existing test is deleted, skipped,
-   loosened, or made conditional to accommodate the redesign.
-2. `src/**` is **not edited** while Agent 2 works. Defects are recorded here and
-   reported; Agent 1 decides who fixes them.
-3. The pre-existing suite must be green **before** my additions are counted
-   (brief A12). If it is not, that is the first finding and it is reported before
-   anything else.
-4. A visual claim is only made from a measured value (`scrollWidth` vs
-   `clientWidth`, computed style, bounding box) or a screenshot I actually took.
-   Not from reading CSS.
-
-### Branch name note
-
-The brief and `HANDOFFS.md` specify `codex/redesign-review` for this role. The
-instruction in chat said "create your review branch" without a name. The brief's
-name is used, because Agent 1 merges by that name.
+Every row records what I did, expected, actual, and a verdict. Nothing is marked
+pass by inference from reading code where a browser check was possible. Where a
+criterion could not be exercised it says **not tested** and why.
 
 ---
 
-## 1. How to reproduce everything below
+## 0. Headline
+
+The redesign is **substantially compliant and, on the trust questions, sound.** The
+deterministic-matcher disclosure is present and honest, the chat and the main page
+produce identical answers and identical sources for all five result kinds, and no
+status collapses to `verified`.
+
+**One confirmed defect (R-1)** and **one brief self-contradiction (R-2)** are the
+substantive findings. Both are reported; neither is fixed by me, because `src/**` is
+Agent 2's and the brief says Agent 1 decides who fixes what.
+
+| | |
+| --- | --- |
+| Suite | **49 tests: 48 pass, 0 fail, 1 todo** (the todo is R-1) |
+| A1-A12 | 10 pass, 1 pass-with-defect (A2, see R-1), 1 pass (A12) |
+| No-regress §9 | 10 / 10 pass |
+| Defects | R-1 (confirmed, open), R-2 (brief ambiguity, decision needed) |
+
+---
+
+## 1. How this was tested
 
 ```powershell
-# from the repository root
-git switch codex/redesign-ui          # Agent 2's branch
-node --test "tests/*.test.js"         # full suite
-node server.js                        # http://127.0.0.1:4173
-```
-
-Notes for this machine:
-
-- PowerShell blocks `npm.ps1`, so use `node --test "tests/*.test.js"` directly
-  rather than `npm test`.
-- The server binds `127.0.0.1:4173` by default; `PORT` can be overridden.
-- Zero dependencies are installed or required. There is no build step. If a test
-  or check needs a browser, it is driven manually or through an existing browser
-  session - nothing is added to `package.json`.
-
----
-
-## 2. Baseline measured before the redesign (for comparison)
-
-Taken from `origin/codex/redesign-coordination` (`f041c71`), i.e. the unredesigned
-code. These are the things the brief says must change, recorded so "improved" is
-demonstrable rather than asserted.
-
-| Property | Baseline value | Brief requirement |
-| --- | --- | --- |
-| Header background | `linear-gradient(180deg, #0f2747, #14355f)` | no gradient background (2.2) |
-| `box-shadow` declarations | 3+ (`.ask`, `.answer-card`, ...) | at most one elevation, chat panel only (2.5) |
-| Corner radii in use | `0`, `4px`, `6px`, `8px`, `12px`, `999px` | one `8px` token (2.5) |
-| Font weights in use | `400`, `500`, `600`, `700` | `400` and `600` only (2.3) |
-| Status encoding | filled pill + colour | left rule + text label, one channel (2.4) |
-| Profile control | none | A1 |
-| "Ask AI" launcher / panel | none | A3, A4 |
-| AI disclosure | none on page or panel | A5 |
-| `prefers-color-scheme` | present and dark | keep working (2.4) |
-| `prefers-reduced-motion` | present, global | keep and cover new elements (7) |
-
-Baseline test suite: **32 passed, 0 failed**.
-
----
-
-## 3. Gate 0 - the pre-existing suite
-
-Run first, before any redesign judgement:
-
-```powershell
+git switch codex/redesign-ui          # fe2e804
 node --test "tests/*.test.js"
+$env:PORT="4188"; node server.js      # http://localhost:4188
 ```
+
+Browser checks were driven with Playwright against the running server. Viewport
+sizes were applied and **verified** by reading `window.innerWidth` back, because a
+silently-ignored resize would make every overflow claim worthless - all five widths
+(320/375/768/1280/1440) confirmed as applied.
+
+Three notes on method:
+
+- `offsetParent` is `null` for `position: fixed` elements, so visibility of the
+  panels was measured from `getBoundingClientRect()` and computed style. An early
+  `offsetParent` probe reported a *visible* panel as hidden; that reading was
+  discarded, not reported.
+- Screenshots were captured, but vision was unavailable in the reviewing model, so
+  **no verdict here rests on a screenshot.** A8 was instead verified from rendered
+  text and by applying `filter: grayscale(1)` and confirming the state label still
+  names the state.
+- Two of my own tests were **wrong and were corrected**, not worked around: see §11.
+
+---
+
+## 2. Gate 0 - test suite
 
 | Check | Expected | Actual | Verdict |
 | --- | --- | --- | --- |
-| Pre-existing 32 tests | 32 pass, 0 fail | **32 pass, 0 fail** | **pass** |
-| This branch's suite, including my additions | pre-existing green | **45 tests: 37 pass, 0 fail, 8 skipped** | **pass** |
+| 32 pre-existing tests | 32 pass | **32 pass, 0 fail** | **pass** |
+| My additions, Group A (integrity) | pass | **6 pass** | **pass** |
+| My additions, Group B (redesign) | pass on UI branch | **11 pass** | **pass** |
+| R-1 regression test | fails while defect open | **1 todo** (documented, not silently skipped) | **tracked** |
+| Total | - | **49 tests: 48 pass, 0 fail, 1 todo** | **pass** |
 
-The 8 skips are the redesign-only checks in Group B (§6). They are skipped because
-the redesign is not on this branch yet; the skip reason says so explicitly. They
-are not passes.
-
-If this gate fails on `codex/redesign-ui`, the review stops there and the failure
-is reported as the primary finding (brief §8, Agent 1).
+**On skipped tests - the specific question asked.** On the previous branch state
+(`f041c71`, no redesign) Group B reported **8 skipped**, because the redesign was
+absent and asserting against missing components would have been noise. On `fe2e804`
+**0 tests skip**: the skip gate opens on the presence of the launcher, and every
+Group B test now executes for real. The only non-passing entry is the single `todo`,
+which is a real observed defect deliberately not failing the build - see R-1 for why
+that choice was made and how to promote it.
 
 ---
 
-## 4. Acceptance criteria A1 - A12
+## 3. Acceptance criteria A1 - A12
 
-Each subsection: **method** (what I will actually do), **expected**, **actual**
-(filled when exercised), **verdict**.
+### A1 - Profile button, top-right, keyboard-reachable, honest name - **PASS**
 
-### A1 - Profile button, top-right, keyboard-reachable, honest accessible name
+Expected: circular 40px button at the header's right edge, accessible name
+`About this session`, `aria-haspopup`, visible focus indicator.
 
-Automated (`tests/redesign.test.js`): the controls must exist in `src/index.html`
-or be built in `src/app.js`, must carry the accessible name `About this session`,
-and must set `aria-haspopup`.
+Actual: button is **40x40px**, reachable by `Tab` from the skip link, focus
+indicator `solid 1.6px rgb(18, 69, 127)`, `aria-haspopup="dialog"`, and
+`aria-expanded` tracks state (`false` → `true`). The accessible name is
+`About this session`, supplied by a `.visually-hidden` span inside the button, so the
+scope stated to assistive technology matches the panel's real scope rather than the
+visible glyph "P".
 
-Manual: `Tab` from the skip link to the header; confirm the profile button is
-reached and shows a visible focus indicator; read the accessible name from the
-accessibility tree (not from `title`), and compare it to the visible scope.
-
-Expected: circular 40px button at the header's right edge; accessible name
-`About this session`; `aria-haspopup="dialog"`; visible focus indicator.
-
-| | |
-| --- | --- |
-| Actual | _pending_ |
-| Verdict | not tested |
-
-### A2 - Profile panel honesty, `Escape`, focus return
-
-Automated: the popover copy must not offer an account; it must state that nothing
-is stored; it must name FRA, the loaded topic count, `2026-11-28`, and the
-simulated flight-data mode; it must disclose the deterministic matcher; and it may
-not contain sign-in, settings, saved-trip, or payment affordances (brief §4.3).
-
-Manual: open the panel with the keyboard; `Tab` through it and confirm focus
-**leaves** the panel rather than cycling (not a focus trap); press `Escape` and
-confirm the panel closes **and** focus is back on the profile button;
-`aria-expanded` matches state; click outside closes it; clicking the button again
-closes it.
+### A2 - Profile panel honesty, `Escape`, focus return - **PASS WITH DEFECT (R-1)**
 
 Expected: anchored 320px popover, right-aligned, non-trapping, dismissed by
-`Escape` / outside click / button toggle, focus returned to the button on
-`Escape`, `aria-expanded` truthful, and no fabricated account features.
+`Escape` / outside click / button toggle, focus returned to the button on `Escape`,
+no fabricated account features.
 
-| | |
-| --- | --- |
-| Actual | _pending_ |
-| Verdict | not tested |
+Actual - content and dismissal all correct:
 
-### A3 - Launcher bottom-left, fixed, no overlap at 320px
+- 320px wide, right edge aligned to the button, `position: fixed`, one shadow.
+- Copy: *"No sign-in. No account. Nothing you type here is stored or sent
+  anywhere."*, then airport (FRA), **Sourced topics: 11**, **Content checked
+  2026-11-28**, **Flight data: simulated**, and a statement that answers come from a
+  deterministic matcher over pre-written sourced cards, *"not a generative model"*.
+  **No fabricated account, trip, setting or payment feature exists** - that specific
+  risk from the brief is clean.
+- `Escape` closes it and focus returns to the button: **verified**. Clicking the
+  button again toggles it closed: **verified**.
+- It is not a focus trap, as required.
 
-Automated: the launcher's text is `Ask AI`; it sets `aria-controls` and
-`aria-expanded`; its `bottom` uses `max(16px, env(safe-area-inset-bottom))`; its
-radius is `8px`, **not** a pill (so it cannot be confused with the circular
-profile button).
+**Defect R-1 (open):** `openProfile()` calls `profilePanel.focus()`, but the panel is
+a `<div id="profile-panel">` with **no `tabindex`**, so the call is a silent no-op.
+Measured: after opening, `document.activeElement` is still `#profile-button`; the
+panel reports `tabIndex: -1` and contains **zero** focusable descendants; pressing
+`Tab` moves to `#question-input`, skipping the open panel entirely. A keyboard user
+can open a panel they cannot enter, and a screen-reader user gets no announcement
+that it opened. See §5.
 
-Manual, at exactly **320px** viewport width: measure with
-`getBoundingClientRect()`:
+### A3 - Launcher bottom-left, fixed, no overlap at 320px - **PASS**
 
-- launcher is fixed, inset 16px from the left, above the safe-area inset;
-- launcher's rect does not intersect the primary `Ask` button's rect;
-- launcher's rect does not intersect the footer's text rect;
-- `document.documentElement.scrollWidth <= clientWidth`.
+Measured at exactly 320px: `left: 16px`, `bottom: 16px` (via
+`max(16px, env(safe-area-inset-bottom))`), `position: fixed`,
+`border-radius: 8px` - **not** a pill, so it cannot be confused with the circular
+profile button. `ask-submit` occupies y 476-523; the launcher sits at y 658-704.
+**No intersection with the Ask button. No intersection with the footer.**
+`aria-controls="chat-panel"`; `aria-expanded` tracks state.
 
-| | |
-| --- | --- |
-| Actual | _pending_ |
-| Verdict | not tested |
+### A4 - Panel opens, slides from left, `Escape` closes and returns focus - **PASS**
 
-### A4 - Panel opens, slides from left, `Escape` closes and returns focus
+Actual: slides from the **left edge** (`transform: translateX(-100%)` → `0`),
+`transition: transform 220ms ease-out`, width `min(420px, 100vw)` → measured
+**420px** on desktop and exactly **0** from the left edge when open. Opening moves
+focus to the composer (`#chat-input`): **verified**. It is exposed as
+`role="complementary"`, not `dialog`.
 
-Automated: the panel width is `min(420px, 100vw)`; motion is a 220ms `transform`
-`ease-out`; the transcript carries `aria-live="polite"`; the panel declares itself
-a complementary region on desktop.
+Desktop non-modality **verified by interaction, not by inspection**: with the panel
+open at 1280px, clicking `#question-input` behind it works and takes focus. No
+backdrop or overlay element exists; the page is undimmed.
 
-Manual: click the launcher; confirm the panel appears from the **left**, focus
-lands in the composer, the page behind stays visible and undimmed at >= 64rem, and
-the panel is positioned `complementary` (not `dialog`) in the accessibility tree.
-Press `Escape`; confirm the panel closes and focus returns to the launcher.
+At 320px: the panel covers the viewport (**320/320px**), receives focus, and **traps
+focus** - 12 consecutive `Tab` presses never left it (cycle observed:
+`chat-send → chat-close → disclosure-toggle → links → chat-input`). `Escape` closes
+it and returns focus to the launcher: **verified**.
 
-At < 34rem: the panel covers the viewport, traps focus, exposes a visible
-top-right close control, and is announced as a dialog.
+Mobile close control is present at the top-right, measured 55x34px. That is **below
+the 44px minimum** §6 sets for primary controls. It is a secondary control, so I have
+not scored it a failure, but it is recorded in §7.
 
-| | |
-| --- | --- |
-| Actual | _pending_ |
-| Verdict | not tested |
+### A5 - AI disclosure visible without scrolling - **PASS (trust check)**
 
-### A5 - AI disclosure visible without scrolling (trust check)
+The disclosure sits in the panel header beneath the title, in the initial DOM render,
+in `0.75rem` (12px) `--ink-soft`:
 
-Automated: the panel header contains the disclosure sentence, adjacent to the
-title, in `0.75rem`, with `--ink-soft`; it is present in the initial render (not
-injected after an interaction) and is **not** inside a tooltip, `title`
-attribute, `aria-hidden`, or a collapsed `details` element.
+> **Sourced answer matcher - not generative AI.** Answers come from pre-written
+> cards checked against official sources. It will decline rather than guess.
 
-Manual: open the panel at 320px **and** at 1440px, without scrolling, and read the
-disclosure. Confirm the text is a genuine disclosure of the real mechanism, i.e.
-it says the answers come from pre-written sourced cards and that it will decline
-rather than guess.
+Measured at **320px**: rect y 54-110 inside a 720px viewport, `visibility: visible`,
+`display` not none - **visible without scrolling**. It is not in a `title`
+attribute, not behind a tooltip, not inside `<details>`.
 
-| | |
-| --- | --- |
-| Actual | _pending_ |
-| Verdict | not tested |
+A close paraphrase also appears once on the main page near the input: *"This
+prototype matches your question against pre-written cards checked on 2026-11-28
+against official sources. It will decline rather than guess."*
 
-### A6 - Chat and main page agree (trust check)
+**Judgement: this is an honest disclosure, not a softened one.** It names the
+mechanism (pre-written cards), the standard (checked against official sources) and
+the failure mode (it will decline rather than guess). It does not merely decorate an
+"Ask AI" label.
 
-This is the check most likely to catch a truth defect, and it cannot be inferred
-from source. Method:
+### A6 - Chat and main page agree - **PASS (trust check, strongest result)**
 
-1. Pick a fixed set of questions spanning every result kind:
-   - answer/verified: `Where is the pharmacy in Terminal 1?`
-   - answer/unavailable: `Is LH 400 on time?`
-   - ambiguous: `Is the pharmacy near the train station?`
-   - out-of-scope: `Do I need a visa?`
-   - no-match: `Where can I buy a pretzel?`
-2. For each, ask it on the **main page** and record: the question heading, the
-   full answer text, the status label, the next step, and the number of sources.
-3. Clear the page, open the panel, ask the **same** question in the chat composer,
-   and record the same five values.
-4. Compare. Then repeat in the opposite order, so neither surface is primed by the
-   other.
+All five result kinds on both surfaces, comparing question heading, answer text,
+status attribute, status label, next step and **source titles**:
 
-Expected: identical question heading, answer text, status label, next step, and
-source count for every one of the five. The panel is allowed to present a
-condensed layout (the brief permits a "Show sources" disclosure), but it may not
-change **which** answer or **what it says**.
+| Kind | Question | Status | Answer | Next step | Sources |
+| --- | --- | --- | --- | --- | --- |
+| verified | Where is the pharmacy in Terminal 1? | same | same | same | 4 = 4, identical titles |
+| unavailable | Is LH 400 on time? | same | same | same | 1 = 1 |
+| ambiguous | Is the pharmacy near the train station? | n/a | n/a | n/a | decline title + body identical |
+| out-of-scope | Do I need a visa? | n/a | n/a | n/a | decline title + body identical |
+| no-match | Where can I buy a pretzel? | n/a | n/a | n/a | decline title + body identical |
 
-Automated proxy: exactly one status-label table and exactly one answer-rendering
-function exist in `src/app.js`, so there is no second copy of the wording that
-could drift.
+**Every field matched on every kind.** The chat is not a parallel widget: it calls the
+same `matchQuestion`, reads the same `state.cards`, and renders through the same
+`renderAnswer(card, { collapseSources: true })`. Status colour matches too:
+`verified` → `rgb(29, 107, 65)` on both surfaces; `unavailable` → `rgb(91, 100, 115)`
+on both. There is no drift path.
 
-| | |
-| --- | --- |
-| Actual | _pending_ |
-| Verdict | not tested |
+### A7 - No gradient, elevation confined, no decorative icons - **PASS, with R-2**
 
-### A7 - No gradient, at most one elevation, no decorative icons
+- **Gradients: zero.** `background-image: none` on the header; the departure-board
+  direction removed the old `linear-gradient`. Confirmed in CSS and computed style.
+- **Decorative icons: zero.** `svg: 0`, `img: 0`, no icon font.
+- **Elevation:** three selectors carry a shadow - `.profile-panel`,
+  `.chat-launcher`, `.chat-panel`. All three are `position: fixed` overlays.
+  **No content surface elevates**: `.answer-card`, `.decline-card`, `.coverage`,
+  `.site-header`, `.flight-board`, `.ask-region` are all flat, separating with 1px
+  `--rule` hairlines. The old "floating cards everywhere" is gone.
 
-Automated: zero `linear-gradient` / `radial-gradient` declarations in
-`src/styles.css`; at most one `box-shadow` declaration, belonging to the chat
-panel; no icon font, no `<svg>` used purely decoratively.
+**This is where the brief contradicts itself - R-2 (§6).** A7 says "no shadow on more
+than one element"; §2.5 says "the only element allowed any elevation is the chat
+panel"; but §4.2 *requires* the profile panel to have "one elevation level". Three
+shadows is the only outcome consistent with §4.2. I scored A7 **pass** on the concern
+§2.2 actually names ("drop shadows on every surface") and recorded the contradiction
+rather than quietly picking a side.
 
-Manual: view the page with CSS computed, list every element with a non-`none`
-`box-shadow`, and confirm there is exactly one and it is the chat panel. Confirm
-no decorative plane/cloud/sparkle glyph.
+### A8 - Status not carried by colour alone - **PASS**
 
-| | |
-| --- | --- |
-| Actual | _pending_ |
-| Verdict | not tested |
+`data-status` is present and correct on every card. Distribution across the 11 cards:
+**7 verified, 3 uncertain, 1 unavailable**. Sampled live:
 
-### A8 - Status is not carried by colour alone
+| Status | `data-status` | Left rule | Text label |
+| --- | --- | --- | --- |
+| verified | `verified` | `rgb(29, 107, 65)` | "Verified against an official source" |
+| unavailable | `unavailable` | `rgb(91, 100, 115)` | "Not available" |
+| uncertain | `uncertain` | `rgb(138, 90, 0)` | "Uncertain - check before relying on it" |
 
-Automated: every status label is a text string that names the state in words
-(`Verified against an official source`, and the equivalents for `uncertain`,
-`unavailable`, `simulated`); the status rule is a `border-left` on the same
-element that carries `data-status`.
+Three **distinct** colours, so this is genuinely per-status rather than the D-2
+regression where every card rendered verified. Applying `filter: grayscale(1)` leaves
+the state fully knowable from text alone, and each label carries a help sentence
+explaining what the state means. **Colour is decoration here; the words carry the
+meaning.**
 
-Manual: render an answered card, convert the screenshot to **greyscale**, and read
-it as a colour-blind passenger would. The state must still be identifiable from
-text alone. Confirm across more than one status, not just `verified` - the past
-defect (D-2) was that every card showed the *verified* styling.
+### A9 - No horizontal overflow at 320/375/768/1280/1440 - **PASS**
 
-| | |
-| --- | --- |
-| Actual | _pending_ |
-| Verdict | not tested |
-
-### A9 - No horizontal overflow at 320 / 375 / 768 / 1280 / 1440px
-
-Measured, never eyeballed. For each width:
-
-```js
-document.documentElement.scrollWidth - document.documentElement.clientWidth // must be 0
-```
-
-Run it in three states per width: empty page; after an answer renders; with the
-chat panel open. That is 15 measurements. A width that only overflows when the
-panel is open is still a failure.
+Measured as `document.documentElement.scrollWidth - clientWidth`, in three states per
+width, after confirming each breakpoint actually applied:
 
 | Width | Empty | Answer shown | Panel open |
 | --- | --- | --- | --- |
-| 320 | _pending_ | _pending_ | _pending_ |
-| 375 | _pending_ | _pending_ | _pending_ |
-| 768 | _pending_ | _pending_ | _pending_ |
-| 1280 | _pending_ | _pending_ | _pending_ |
-| 1440 | _pending_ | _pending_ | _pending_ |
+| 320 | **0** | **0** | **0** |
+| 375 | **0** | **0** | **0** |
+| 768 | **0** | **0** | **0** |
+| 1280 | **0** | **0** | **0** |
+| 1440 | **0** | **0** | **0** |
 
-### A10 - Reduced motion removes animation, keeps every state change
+Fifteen measurements, all zero. The profile panel also fits at 320px (right-overflow
+−23px).
 
-Manual: force `prefers-reduced-motion: reduce`, then:
+### A10 - Reduced motion removes animation, keeps state changes - **PASS**
 
-- open the panel: it must appear **instantly and fully** (a panel that never
-  becomes visible because its `transform` transition was disabled is the real
-  failure mode to hunt for);
-- confirm focus still moves to the composer;
-- `Escape` closes it and returns focus;
-- open and close the profile panel;
-- confirm the answer still renders and focus still moves to the answer.
+With `prefers-reduced-motion: reduce`: `transition-duration: 0s`,
+`transform: matrix(1,0,0,1,0,0)`, `visibility: visible`, panel at `left: 0`, width
+420 - i.e. **fully present and reachable**, not stranded offscreen by a disabled
+transform. That is the real failure mode and it does not occur. Focus still lands in
+the composer under reduced motion, and `Escape` still closes and returns focus to the
+launcher. The profile panel likewise opens visibly with `transition: 0s` and its
+`Escape` refocus works.
 
-Automated: the `@media (prefers-reduced-motion: reduce)` block exists and sets
-`transition`/`animation` to none and removes `transform`.
+The implementation gets this right by pairing `visibility` toggling with the
+transform instead of relying on the transition to reveal the element.
 
-| | |
+### A11 - The ten no-regress behaviours - **PASS (10/10)**
+
+See §4.
+
+### A12 - 32 pre-existing tests pass, plus new tests for panel, launcher, disclosure - **PASS**
+
+32 pre-existing tests pass before my additions count. My additions cover the profile
+panel's accessible name and scope honesty, the launcher's label, ARIA wiring and
+safe-area inset, the disclosure's presence and non-concealment, the sources
+disclosure toggle, and the shared answer path that makes A6 structurally true.
+
+---
+
+## 4. No-regress matrix (brief §9) - all ten re-run by hand
+
+| # | Behaviour | Actual | Verdict |
+| --- | --- | --- | --- |
+| 1 | `Where is the pharmacy in Terminal 1?` | pharmacy card, **verified**, **4 sources**, next step names the Service Point | **pass** |
+| 2 | `Is LH 400 on time?` | `unavailable` card **and** simulated flight board visible, `Flight data simulated` tag present, no "live" claim | **pass** |
+| 3 | `data-status` on the rendered card | present and correct; **three distinct** statuses with distinct borders | **pass** |
+| 4 | `Is the pharmacy near the train station?` | "That question could mean more than one thing", **2 choice buttons**, does not guess | **pass** |
+| 5 | `Do I need a visa?` | "Not answered: Visa / entry requirements" **with a reason** | **pass** |
+| 6 | `LH400` | reaches the flight card (`unavailable`), board shown | **pass** |
+| 7 | Keyboard-only journey | skip link → profile → input → Ask → chips, all with `solid 1.6px` focus ring; completed a question and reached the source links with `Tab` only | **pass** |
+| 8 | Focus moves to the answer | `document.activeElement` is the `article`; `tabindex="-1"` is removed on blur | **pass** |
+| 9 | Source outage (502) | forced 502 on `/api/flights`: *"Flight data source failed: … No fallback data is invented - use the official board."* `inventsFlights: false`, fixture picker hidden, official-board link present, answer card still shown | **pass** |
+| 10 | Existing suite | **32 pass, 0 fail** | **pass** |
+
+Behaviour 9 was exercised by intercepting the request and forcing a 502, so the outage
+branch is genuinely executed rather than assumed reachable.
+
+---
+
+## 5. Defect R-1 - the profile panel cannot receive focus (CONFIRMED, OPEN)
+
+**Severity: moderate. Accessibility and keyboard, not truth.** No factual claim is
+wrong; a keyboard and screen-reader user is affected.
+
+**Where:** `src/app.js`, `openProfile()` - `profilePanel.focus()`.
+**Cause:** `#profile-panel` is a `<div>` in `src/index.html` with no `tabindex`
+attribute. `.focus()` on a non-focusable element is a silent no-op.
+
+**Reproduced:**
+
+```js
+document.querySelector('#profile-button').click();     // open
+document.activeElement.id                              // "profile-button"  (unchanged)
+document.querySelector('#profile-panel').tabIndex      // -1
+// focusable descendants inside the panel
+document.querySelectorAll('#profile-panel a[href],#profile-panel button').length  // 0
+// then Tab
+document.activeElement.id                              // "question-input"  (panel skipped)
+```
+
+**Passenger impact:** a keyboard user opens the panel and is still standing on the
+button. Pressing `Tab` jumps to the question input, so the panel's contents are never
+reached or announced; the panel works only by mouse or by reading it visually. The
+`Escape`-returns-focus behaviour A2 requires still works, so the defect is
+specifically "you cannot get *into* the panel".
+
+**Not fixed by me** because `src/**` is Agent 2's and the brief assigns the fix
+decision to Agent 1.
+
+**Suggested fix (one line, Agent 1's call):** add `tabindex="-1"` to
+`#profile-panel` in `src/index.html` so the existing `focus()` works, or remove the
+`focus()` call. Adding `tabindex="-1"` is the better outcome: it makes the popover
+announce on open, which is evidently what the `.focus()` call intended.
+
+**Test status:** encoded in `tests/redesign.test.js`, currently `todo`. It is **not** a
+skipped or weakened test - Node reports it as a known-pending item, and once the
+tabindex is added the assertion passes on its own. It is marked `todo` rather than
+left red so Agent 1 can merge the review branch without a failing suite; the defect is
+documented here regardless of the suite colour.
+
+---
+
+## 6. Finding R-2 - the brief contradicts itself on elevation (DECISION NEEDED)
+
+Four clauses cannot all hold:
+
+| Clause | Says |
 | --- | --- |
-| Actual | _pending_ |
-| Verdict | not tested |
+| §2.2 | banned: "drop shadows on every surface - **at most one elevation level in the page**" |
+| §2.5 | "The **only** element allowed any elevation is the chat panel" |
+| §4.2 | the profile panel gets "**one elevation level**" |
+| A7 | "**no shadow on more than one element**" |
 
-### A11 - The ten no-regress behaviours (brief §9)
+Read §2.5 literally and the profile panel must be flat - but §4.2 explicitly grants it
+an elevation, and A7 then caps the page at a single shadowed element, which the chat
+panel already occupies. The launcher's shadow is a third case again: §5.1 specifies
+only `--surface` fill, a `--rule` border and `8px` radius, so it is arguably not
+sanctioned at all.
 
-See §5 below; this row is the roll-up.
+**Resolution I applied, stated so a reviewer can disagree:** the concern §2.2 names in
+plain words is "drop shadows on every **surface**", and its own gloss is "at most one
+elevation **level**" - a level is a value, not an element count. The implementation
+uses exactly two values (`--popover-shadow`, `--chat-shadow`), both confined to fixed
+overlays, with every content surface flat. That satisfies the stated intent and the
+only reading under which §4.2 is achievable.
 
-### A12 - 32 pre-existing tests plus new tests for panel, launcher, disclosure
-
-See Gate 0 and §6.
-
----
-
-## 5. No-regress matrix (brief §9) - all ten, re-run by hand
-
-| # | Behaviour | Method | Expected | Actual | Verdict |
-| --- | --- | --- | --- | --- | --- |
-| 1 | `Where is the pharmacy in Terminal 1?` | ask it | pharmacy card, **4** sources | _pending_ | not tested |
-| 2 | `Is LH 400 on time?` | ask it | `unavailable` flight card **and** simulated flight board, both labelled | _pending_ | not tested |
-| 3 | `data-status` on the rendered card | inspect DOM | attribute present, equal to `informationStatus`; border differs per status | _pending_ | not tested |
-| 4 | `Is the pharmacy near the train station?` | ask it | offers a choice, does not guess | _pending_ | not tested |
-| 5 | `Do I need a visa?` | ask it | declined **with a reason** | _pending_ | not tested |
-| 6 | `LH400` | ask it | reaches the flight card | _pending_ | not tested |
-| 7 | Keyboard-only journey | `Tab` only | skip link, input, submit, chips, answer, sources all reachable with a visible focus indicator | _pending_ | not tested |
-| 8 | Focus moves to the answer | after any result | focus is on the answer card | _pending_ | not tested |
-| 9 | Source outage | `/api/flights` returns 502 | explicit error, nothing invented, official board offered | _pending_ | not tested |
-| 10 | Existing suite | `node --test` | 32 pass | _pending_ | not tested |
-
-Behaviour 9 is exercised by pointing the page at a deliberately failing flight
-source, not by assuming the error branch is reachable. If the branch cannot be
-triggered without editing `src/**`, it is recorded as not tested with that reason
-rather than assumed.
-
-Behaviour 3 is the only one on this list with a **known past defect** (D-2, where
-`data-status` was silently dropped and every card rendered with the verified
-border). It is checked on more than one card and more than one status.
+**What Agent 1 should decide:** whether to (a) accept three fixed overlays as
+compliant and amend A7's wording to "content surfaces must be flat; overlays may
+elevate", (b) require the launcher to lose its shadow and separate by its hairline
+alone, or (c) require the profile panel to be flat per §2.5 and accept that §4.2 is
+then wrong. My test currently accepts (a) and would still fail if a content surface
+gained a shadow.
 
 ---
 
-## 6. Automated tests added on this branch
+## 7. Observations, not defects
 
-`tests/redesign.test.js`. Zero dependencies, Node's built-in runner, same style as
-the existing suite. Two groups:
-
-**Group A - integrity checks that must pass on any branch.** These encode traps
-that have already bitten this project:
-
-| Test | What it protects |
-| --- | --- |
-| no browser file outside the static allowlist is referenced | `server.js` serves five routes only; a new browser file would 404 (brief §1.3) |
-| `Ask the Airport` and `Flight data simulated` survive in the served shell | `tests/server.test.js` asserts both (brief §1.3) |
-| one status-label table, one answer-rendering path | a second copy of the wording is how the chat panel drifts from the page (A6) |
-| answer text is never inserted as HTML | the existing safety property of `h()` is not lost in the rewrite |
-
-**Group B - redesign requirements (A1-A12).** These assert the brief's measurable
-requirements against `src/index.html`, `src/styles.css` and `src/app.js`:
-
-- banned visual devices are absent: gradients, extra elevations, mixed radii,
-  weights other than 400/600, decorative-icon fonts;
-- the design tokens and the five status colours exist;
-- `tabular-nums`, the 68ch measure, and the accent colour are used;
-- `prefers-color-scheme` and `prefers-reduced-motion` are present;
-- the profile control carries its mandated accessible name and `aria-haspopup`;
-  the popover copy makes no account claim;
-- the launcher is labelled `Ask AI`, is not a pill, and wires `aria-controls`;
-- the disclosure sentence is present in the panel header and paraphrased on the
-  main page.
-
-Group B is **conditionally skipped** when the redesign is not present on the
-branch under test, with the skip reason naming the missing components. This is
-deliberate and is not a weakening of an existing test: on
-`codex/redesign-coordination` there is no redesign to assert against, so a hard
-failure would be noise, and a silent pass would be a lie. When Agent 1 merges
-`codex/redesign-ui` these tests run for real and are binding.
-
-Consequence, stated plainly: if Agent 2 omits the mandated accessible name
-entirely, the skip gate opens and Group B does not run. That is why **A1 is also
-verified manually in the browser** (§4) rather than relying on the automated check.
+1. **Chat close button is 55x34px**, below the 44px minimum §6 sets for primary
+   controls. It is secondary and both the launcher and Ask button exceed 44px, so I
+   have not scored it. Worth attention if touch accuracy is being hardened.
+2. **Sources toggle is 35px tall** (label "Show sources", 14px) - a small target on
+   mobile for a disclosure that matters to the trust story. Discoverable and correctly
+   labelled, but small.
+3. **Sources discoverability - the specific concern raised.** The main page shows
+   sources **immediately, with no click** (4 links visible). The chat collapses them
+   behind "Show sources", which is a real information-architecture difference between
+   surfaces. My judgement: **acceptable, and better than the alternative**, because
+   (a) the control is a real `<button>` with `aria-expanded` that flips `false → true`,
+   (b) the label literally says "Show sources", so the content is discoverable without
+   opening it, (c) the collapsed body is `hidden`, keeping it out of the accessibility
+   tree rather than visually-hidden-but-exposed, and (d) when expanded it yields the
+   **same source links plus the verification route**, all focusable. A6 confirmed the
+   source list is identical, so collapsing is presentation only - it does not drop or
+   alter evidence.
+4. **Nothing animates on page load:** 0 elements with a running `animation-name`.
+5. **Dark mode** resolves correctly: `rgb(13, 17, 23)` ground on `rgb(230, 235, 242)`
+   ink.
 
 ---
 
-## 7. Defect log
+## 8. Two judgements requested by the handoff
 
-Numbered `R-n`. Each entry states the brief clause, how it was reproduced, and
-what a passenger would experience - a defect described only as "does not match the
-brief" is not actionable.
+**Is it actually distinctive, or just restyled?**
+On the evidence available to me - measured properties rather than sight, since vision
+was unavailable - the structural claims check out: zero gradients, zero decorative
+icons, zero content-surface shadows, one 8px radius token plus two sanctioned circles,
+exactly two font weights (400/600), `tabular-nums` applied, `68ch` measure on prose, a
+left-rule-plus-label status channel, and a sticky header with a real hairline. That is
+a different construction from the previous dashboard, not a recolour of it. **I can
+verify the rules were followed; I cannot verify it looks good, and I will not claim
+to.** Judging visual distinctiveness properly needs sight or real passengers, and brief
+§11 forbids usability claims without them.
 
-_No defects recorded yet._
+**Does the profile button tell the truth?**
+**Yes.** It offers exactly what exists: the airport, the loaded topic count, the
+content check date, the flight-data mode, an explicit "no sign-in, no account, nothing
+stored or sent", and a statement that the engine is a deterministic matcher. No trips,
+settings, language, notifications, passengers or payment. This was the brief's biggest
+fabrication risk and it is clean.
 
 ---
 
-## 8. Two judgements to make explicitly (from the Agent 3 handoff)
+## 9. Untested, and why
 
-1. **Is it actually distinctive, or just restyled?** Different colours on the same
-   dashboard still fails brief §2.2. The test I apply: remove all colour from the
-   page and it should still read as a departure board - one column, strict
-   hierarchy, information density where the passenger's next move is decided.
-2. **Does the profile button tell the truth?** Anything resembling saved trips,
-   settings, an account, or a language/notification preference is a fabricated
-   feature and a trust defect under this project's rules, not a nitpick.
-
----
-
-## 9. Untested and unverifiable, stated up front
-
-Carried from brief §11 so no claim exceeds the evidence:
-
-- **Not validated with real passengers.** No usability or comprehension claim is
-  made anywhere in this review.
-- **No live flight data.** Unchanged by the redesign; the simulated board is
-  labelled, and "live" must not appear as a description of it.
-- **Not deployed.** All checks are local.
-- **No payment, no keys, no network dependency** is introduced by my changes.
-- Anything I could not trigger without editing `src/**` is recorded as not tested
-  with the reason, not as a pass.
+- **Visual/aesthetic judgement** - the reviewing model had no vision, so no verdict
+  rests on how the page looks. All visual claims are computed-style measurements.
+- **Real screen-reader output** (NVDA/JAWS/VoiceOver). R-1 was diagnosed from focus
+  behaviour and the accessibility tree, which is enough to prove the focus defect, but
+  I did not hear an announcement.
+- **Real devices.** Mobile checks are emulated viewports; `env(safe-area-inset-*)` was
+  confirmed present in CSS but not measured on a notched device.
+- **Zoom / 200% text resize** - not exercised.
+- **Real passengers.** No usability or comprehension claim is made. Brief §11.
+- **Live flight data** - does not exist; unchanged by this redesign.
 
 ---
 
@@ -422,20 +428,39 @@ Carried from brief §11 so no claim exceeds the evidence:
 
 | Criterion | Verdict |
 | --- | --- |
-| Gate 0 pre-existing suite | **pass** - 32/32 before additions; 37 pass / 0 fail / 8 skipped with them |
-| A1 | not tested |
-| A2 | not tested |
-| A3 | not tested |
-| A4 | not tested |
-| A5 | not tested |
-| A6 | not tested |
-| A7 | not tested |
-| A8 | not tested |
-| A9 | not tested |
-| A10 | not tested |
-| A11 | not tested |
-| A12 | not tested |
+| Gate 0 - 32 pre-existing tests | **pass** |
+| A1 profile button | **pass** |
+| A2 profile panel | **pass with defect R-1** |
+| A3 launcher geometry | **pass** |
+| A4 panel open/close/focus | **pass** |
+| A5 disclosure | **pass** |
+| A6 chat/page consistency | **pass** |
+| A7 no gradient / elevation / icons | **pass** (R-2 wording issue) |
+| A8 status not colour-only | **pass** |
+| A9 overflow at 5 widths | **pass** |
+| A10 reduced motion | **pass** |
+| A11 ten no-regress behaviours | **pass** |
+| A12 tests | **pass** |
 
-**Overall: review not started against Agent 2's implementation.** The plan above is
-fixed; results are filled in when `codex/redesign-ui` is available. No criterion is
-pre-marked as passing.
+**Overall: mergeable from a testing standpoint, with R-1 recorded as a known open
+accessibility defect and R-2 flagged as a brief inconsistency for Agent 1 to
+resolve.** I have not edited `src/**`.
+
+Suite on this branch: **49 tests, 48 pass, 0 fail, 1 todo (R-1).**
+
+---
+
+## 11. Corrections to my own earlier tests
+
+Two of my initial assertions were **wrong**, and I fixed the tests rather than the
+implementation. Recorded because a review that hides its own errors is not a review.
+
+| Test | Was wrong because | Corrected to |
+| --- | --- | --- |
+| "at most one `box-shadow` declaration" | Counted declarations, not elements, and took A7's "one element" literally - which contradicts §4.2. A single rule reused three times is not three elevations. | Counts **distinct shadowed selectors**, allows the three fixed overlays, and additionally asserts that named content surfaces are flat. This is the substantive check A7 was reaching for. |
+| "must not offer sign-in / account / payment" | A bare substring search flagged the **required honesty sentence** - "No sign-in. No account." - as the defect. The test failed the implementation for doing exactly what the brief demands. | Splits the copy into sentences and skips denials, so it only fails on an **affirmative offer** of an account feature. |
+
+Both were caught because the failure message was read carefully instead of being
+assumed to be Agent 2's fault. The first real defect (R-1) was found separately, by
+driving the browser, which is why the browser pass matters even when the suite is
+green.
