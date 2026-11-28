@@ -100,6 +100,10 @@
   border-radius: 999px;
 }
 
+.map-fixtures-tag[hidden] {
+  display: none;
+}
+
 .map-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
