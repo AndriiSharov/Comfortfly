@@ -1,0 +1,1 @@
+create  a page where a passenger can enter or show their ticket or its like number and check their luggage status, or where it is like right now,

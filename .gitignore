@@ -1,8 +1,7 @@
 node_modules/
-.DS_Store
-Thumbs.db
-*.log
+client/dist/
 .env
 .env.*
-tmp-*.mjs
-probe*.mjs
+!.env.example
+/server/data/fra_db.json
+/server/data/fra_db.json.tmp

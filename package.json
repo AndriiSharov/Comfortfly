@@ -1,14 +1,26 @@
 {
-  "name": "ask-the-airport",
-  "version": "0.1.0",
+  "name": "frankfurt-airport-portal",
+  "version": "1.0.0",
   "private": true,
-  "description": "Ask the Airport - a source-backed passenger decision assistant for Frankfurt Airport (FRA). Challenge #6 hackathon prototype.",
   "type": "module",
-  "engines": {
-    "node": ">=20.11.0"
-  },
   "scripts": {
-    "start": "node server.js",
-    "test": "node --test \"tests/*.test.js\""
+    "dev:server": "node server/index.js",
+    "dev:client": "cd client && npx vite --host 0.0.0.0 --port 5173",
+    "build": "cd client && npx vite build",
+    "start": "node server/index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.12",
+    "@vitejs/plugin-react": "^4.3.4",
+    "lucide-react": "^0.468.0",
+    "maplibre-gl": "^4.7.1",
+    "tailwindcss": "^4.1.12",
+    "vite": "^6.0.5",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   }
 }
