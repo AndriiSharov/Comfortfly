@@ -843,3 +843,59 @@ a `.chat-panel[hidden]` special case.
 - Which commit the user actually demoed. `b06206c` matches "111 passing tests"
   exactly and the stale-server mechanism explains the symptom on it, but that is an
   inference.
+
+---
+
+## Round 8 - passenger features integrated, and the base for the Map phase
+
+**Base commit for the Map phase: `cb74745` on `main`.** Pushed and verified
+with `git ls-remote`. It is a fast-forward from `e733ee3`, so there is no merge
+commit to reason about.
+
+### What was integrated
+
+`codex/staff-phrases` (`e56049e`) and `codex/saved-answers` (`be875b0`),
+both branched from `e733ee3`. The only textual conflict was one line of
+`server.js` `STATIC_FILES`; `/staff.js` and `/savedAnswers.js` are both
+kept and both return `text/javascript`.
+
+### Two defects the suite did not catch
+
+1. **"Show airport staff" did not restore focus to the phrase you opened.**
+   Two independent mistakes: `showPicker()` cleared `lastPhraseButton` before
+   the caller read it, and `buildPicker()` recreates every button, so the
+   remembered node was detached regardless. Focus fell back to the first chip.
+   The test passed because it asserted source text (`/target\.focus\(\)/`)
+   rather than behaviour. Now remembered by phrase id; Back and Escape share one
+   restore path; the test asserts the id round-trip and fails on the old code.
+
+2. **The footer claimed "Nothing here is stored or sent anywhere"** while
+   `profile.js` writes to `localStorage` in 12 places. Corrected, and
+   `tests/storageDisclosure.test.js` now ties the claim to the code so the two
+   cannot drift again.
+
+### Verified
+
+160 pass, 0 fail, 0 skip, 0 todo, on a clean clone of the pushed commit, plus a
+browser run of the whole passenger journey at 1280x768 and 375x720.
+
+Degradation was tested by aborting each optional module in turn. With
+`/profile.js`, `/staff.js` and then `/savedAnswers.js` unavailable, the
+board still rendered 12 of 40 rows, exactly one of three tabs stayed active, and
+the chat still opened. A missing feature does not disable the board or
+navigation.
+
+### Flight provider status for whoever picks this up
+
+Departures on this base are the **labelled 40-row demo**. The AeroDataBox adapter
+lives on `codex/frankfurt-live` (`50594ac`), which is **not** in `main`: it
+has still never fetched a real FRA row, because no credential exists. A test merge
+of that branch onto `cb74745` is clean, so it can be brought in whenever a key
+exists. Until then `mode=live` returns 502 here by design, and the official
+Fraport board remains the passenger's verification route.
+
+### Still not verified
+
+- **Visual approval.** Still needs a human. No agent here can view images.
+- Screen readers, real devices, 200% zoom, browsers other than bundled Chromium.
+- Any real passenger.
