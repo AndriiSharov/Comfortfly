@@ -1,11 +1,10 @@
-﻿import { matchQuestion, suggestions } from '/matcher.js';
+import { matchQuestion, suggestions } from '/matcher.js';
 
 const state = { cards: new Map(), intents: null, flights: null, activeFixture: null };
 
 const OFFICIAL_BOARD_URL = 'https://www.frankfurt-airport.com/en/flights-and-transfer/departures.html';
 
 const el = (id) => document.getElementById(id);
-const result = el('result');
 const live = el('live-region');
 
 /** Tiny builder: all answer text is inserted as text nodes, never as HTML. */
@@ -18,7 +17,7 @@ function h(tag, props = {}, ...children) {
     else if (key === 'dataset') {
       // Plain attribute objects are expected here; a nested object would be
       // coerced to "[object Object]" by setAttribute, silently dropping the
-      // hook CSS relies on (previously left every card with the default border).
+      // hook CSS relies on.
       for (const [dataKey, dataValue] of Object.entries(value)) {
         if (dataValue === null || dataValue === undefined || dataValue === false) continue;
         node.dataset[dataKey] = String(dataValue);
@@ -58,8 +57,8 @@ const STATUS_HELP = {
   simulated: 'Invented demo data used only to show how the interface handles gaps.',
 };
 
-// Decline wording is shared verbatim by the main page and the chat panel so the
-// two surfaces can never drift apart.
+// Decline wording is shared verbatim by the main page, the view panels and the
+// chat panel so the surfaces can never drift apart.
 const DECLINE_TEXT = {
   missingCard: {
     title: 'That topic is listed but has no verified answer yet',
@@ -103,8 +102,8 @@ function section(title, ...body) {
  * A plain <article> is not focusable, so the card is given tabindex="-1",
  * focused, then the tabindex is removed so it does not linger in tab order.
  */
-function focusResult() {
-  const target = result.querySelector('.answer-card, .decline-card');
+function focusResult(container) {
+  const target = container.querySelector('.answer-card, .decline-card');
   if (!target) return;
   target.setAttribute('tabindex', '-1');
   target.focus({ preventScroll: false });
@@ -194,12 +193,6 @@ function buildDecline({ title, body, extra }) {
     ));
 }
 
-function showDecline(payload) {
-  result.replaceChildren(buildDecline(payload));
-  el('flight-panel').hidden = true;
-  focusResult();
-}
-
 function candidateButtons(onPick) {
   return (match) => match.candidates.map((candidate) => {
     const intent = state.intents.intents.find((i) => i.id === candidate.id);
@@ -213,48 +206,106 @@ function candidateButtons(onPick) {
   });
 }
 
-async function ask(question) {
+/* ---------- views (tabs) ---------- */
+
+const TAB_IDS = ['departures', 'services', 'help'];
+const tabs = TAB_IDS.map((id) => el(`tab-${id}`));
+
+let activeView = 'departures';
+let previousView = 'departures';
+
+function switchView(id, focusTab = false) {
+  if (!TAB_IDS.includes(id)) return;
+  activeView = id;
+  for (const tabId of TAB_IDS) {
+    const tab = el(`tab-${tabId}`);
+    const panel = el(`view-${tabId}`);
+    const selected = tabId === id;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    panel.hidden = !selected;
+    if (selected) panel.dataset.enter = 'true';
+  }
+  if (focusTab) el(`tab-${id}`).focus();
+}
+
+tabs.forEach((tab) => {
+  tab.addEventListener('click', () => switchView(tab.dataset.view));
+});
+
+el('tablist').addEventListener('keydown', (event) => {
+  const keys = { ArrowLeft: -1, ArrowRight: 1, Home: 0, End: 2 };
+  if (!(event.key in keys)) return;
+  event.preventDefault();
+  let index = TAB_IDS.indexOf(activeView);
+  if (event.key === 'Home') index = 0;
+  else if (event.key === 'End') index = TAB_IDS.length - 1;
+  else index = (index + keys[event.key] + TAB_IDS.length) % TAB_IDS.length;
+  switchView(TAB_IDS[index], true);
+});
+
+/* ---------- per-view question handling ---------- */
+
+const VIEWS = {
+  departures: {
+    result: el('result'),
+    input: el('question-input'),
+    topics: null,
+    form: el('ask-form'),
+  },
+  services: {
+    result: el('services-result'),
+    input: el('services-question-input'),
+    topics: el('services-topics'),
+    form: el('services-form'),
+  },
+  help: {
+    result: el('help-result'),
+    input: el('help-question-input'),
+    topics: el('help-topics'),
+    form: el('help-form'),
+  },
+};
+
+async function ask(question, ctx = VIEWS.departures) {
   const match = matchQuestion(question, state.intents);
   live.textContent = '';
 
   const pickExample = (text) => {
-    el('question-input').value = text;
-    ask(text);
+    ctx.input.value = text;
+    ask(text, ctx);
   };
 
   if (match.kind === 'answer') {
     const card = state.cards.get(match.answerId);
     if (!card) {
-      showDecline(DECLINE_TEXT.missingCard);
+      renderDecline(ctx, DECLINE_TEXT.missingCard);
       return;
     }
-    result.replaceChildren(renderAnswer(card));
+    ctx.result.replaceChildren(renderAnswer(card));
     live.textContent = `${card.question} - status: ${STATUS_LABEL[card.informationStatus]}.`;
     if (card.intent === 'flight-status') {
       await showFlightPanel();
-    } else {
-      el('flight-panel').hidden = true;
     }
     if (card.intent === 'cancellation') {
-      result.append(h('p', { class: 'handoff-note', text: CANCELLATION_HANDOFF }));
+      ctx.result.append(h('p', { class: 'handoff-note', text: CANCELLATION_HANDOFF }));
     }
-    focusResult();
+    focusResult(ctx.result);
     return;
   }
 
   if (match.kind === 'ambiguous') {
-    const links = candidateButtons(pickExample)(match);
-    showDecline({
+    renderDecline(ctx, {
       title: DECLINE_TEXT.ambiguous.title,
       body: DECLINE_TEXT.ambiguousBody(match.candidates.map((c) => `"${c.label}"`).join(' and ')),
-      extra: h('div', { class: 'chips' }, links),
+      extra: h('div', { class: 'chips' }, candidateButtons(pickExample)(match)),
     });
-    live.textContent = 'The question is ambiguous. Please choose one of the two options.';
+    live.textContent = 'The question is ambiguous. Please choose one of the options.';
     return;
   }
 
   if (match.kind === 'out-of-scope') {
-    showDecline({
+    renderDecline(ctx, {
       title: DECLINE_TEXT.outOfScopeTitle(match.label),
       body: match.reason,
     });
@@ -262,9 +313,20 @@ async function ask(question) {
     return;
   }
 
-  showDecline(DECLINE_TEXT.noMatch);
+  renderDecline(ctx, DECLINE_TEXT.noMatch);
   live.textContent = 'No verified answer for that question.';
 }
+
+function renderDecline(ctx, payload) {
+  ctx.result.replaceChildren(buildDecline(payload));
+  focusResult(ctx.result);
+}
+
+function showDecline(payload) {
+  renderDecline(VIEWS.departures, payload);
+}
+
+/* ---------- departure board ---------- */
 
 function flightField(label, value, note) {
   return h('div', { class: 'flight-field' },
@@ -302,7 +364,7 @@ function renderFlight(flight, meta) {
       h('strong', { text: flight.flightNumber }),
       ` ${flight.airline} \u00b7 ${flight.route} \u00b7 scheduled ${new Date(flight.scheduledDeparture).toLocaleString('en-GB', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' })} (Berlin time)`),
     h('div', { class: 'flight-grid' },
-      flightField('Status', flight.status, ageText),
+      flightField('Status', capitalize(flight.status), ageText),
       flightField('Terminal', flight.terminal ? `Terminal ${flight.terminal}` : null, flight.checkInArea),
       flightField('Gate', gateValue, flight.gateStatus),
       flightField('Boarding', flight.boarding, flight.boarding
@@ -328,6 +390,41 @@ function renderFlight(flight, meta) {
   }
 }
 
+function capitalize(text) {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+}
+
+function boardRow(flight) {
+  const time = new Date(flight.scheduledDeparture).toLocaleTimeString('en-GB', {
+    timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit',
+  });
+  const statusWord = capitalize(flight.status);
+  const gate = flight.conflict
+    ? flight.conflict.values.join(' / ')
+    : (flight.gate ?? 'Not assigned');
+  const stale = flight.stale ? ' - stale' : '';
+  const row = h('div', { class: 'board-row', role: 'row', dataset: { stale: String(Boolean(flight.stale)) } },
+    h('span', { class: 'cell-time', role: 'cell', text: time }),
+    h('span', { class: 'cell-flight', role: 'cell', text: flight.flightNumber }),
+    h('span', { class: 'cell-dest', role: 'cell', text: flight.route }),
+    h('span', { class: 'cell-gate', role: 'cell', text: gate }),
+    h('span', { class: 'cell-status', role: 'cell', dataset: { status: flight.status }, text: statusWord + stale }),
+  );
+  row.addEventListener('click', () => {
+    state.activeFixture = flight;
+    el('fixture-select').value = flight.id;
+    renderFlight(flight, state.flights);
+    live.textContent = `Simulated record ${flight.id} shown below the board.`;
+  });
+  return row;
+}
+
+function renderBoardRows(flights) {
+  el('board-rows').replaceChildren(
+    ...[el('board-rows').querySelector('.board-header'), ...flights.map(boardRow)],
+  );
+}
+
 async function showFlightPanel() {
   const panel = el('flight-panel');
   panel.hidden = false;
@@ -347,6 +444,7 @@ async function showFlightPanel() {
     state.flights = await response.json();
     el('fixture-picker').hidden = false;
     el('sim-warning').textContent = state.flights.disclaimer;
+    el('sim-warning').hidden = false;
     el('official-board').href = state.flights.officialBoardUrl;
     const select = el('fixture-select');
     select.replaceChildren(...state.flights.flights.map((flight) => h('option', {
@@ -360,10 +458,13 @@ async function showFlightPanel() {
       live.textContent = `Simulated fixture ${chosen.id} shown.`;
     });
     state.activeFixture = state.flights.flights[0];
+    renderBoardRows(state.flights.flights);
   }
   el('fixture-select').value = state.activeFixture.id;
   renderFlight(state.activeFixture, state.flights);
 }
+
+/* ---------- coverage, topic count, view topic chips ---------- */
 
 function renderCoverage() {
   const supported = state.intents.intents.filter((i) => i.supported);
@@ -386,6 +487,29 @@ function renderTopicCount(cards) {
   }
   el('topic-count').textContent =
     `This demo covers ${cards.length} sourced topics for Frankfurt Airport: ${parts.join(', ')}.`;
+}
+
+const VIEW_TOPICS = {
+  services: ['pharmacy', 'accessibility-assistance', 'hidden-disability', 'first-aid', 'wifi', 'train-alternative', 'terminal-change'],
+  help: ['flight-status', 'cancellation', 'delay-rights'],
+};
+
+function renderViewTopics() {
+  for (const [viewName, ids] of Object.entries(VIEW_TOPICS)) {
+    const host = VIEWS[viewName].topics;
+    if (!host) continue;
+    for (const id of ids) {
+      const intent = state.intents.intents.find((i) => i.id === id);
+      if (!intent?.supported) continue;
+      const question = intent.exampleQuestions?.[0] ?? intent.label;
+      const button = h('button', { type: 'button', class: 'chip', text: question });
+      button.addEventListener('click', () => {
+        VIEWS[viewName].input.value = question;
+        ask(question, VIEWS[viewName]);
+      });
+      host.append(button);
+    }
+  }
 }
 
 /* ---------- chat panel (same matcher, same cards, same wording) ---------- */
@@ -439,6 +563,7 @@ async function chatAsk(question) {
           const boardButton = h('button', { type: 'button', class: 'link-button', text: 'Show the simulated flight board on the main page' });
           boardButton.addEventListener('click', async () => {
             closeChat(false);
+            switchView('departures');
             await showFlightPanel();
             const heading = el('flight-heading');
             heading.setAttribute('tabindex', '-1');
@@ -523,7 +648,7 @@ chatPanel.addEventListener('keydown', (event) => {
   }
 });
 
-/* ---------- profile popover ---------- */
+/* ---------- profile view ---------- */
 
 const profileButton = el('profile-button');
 const profilePanel = el('profile-panel');
@@ -533,6 +658,8 @@ let profileCloseTimer = null;
 function openProfile() {
   clearTimeout(profileCloseTimer);
   profileOpen = true;
+  if (TAB_IDS.includes(activeView)) previousView = activeView;
+  for (const tabId of TAB_IDS) el(`view-${tabId}`).hidden = true;
   profilePanel.hidden = false;
   profilePanel.dataset.open = 'false';
   void profilePanel.offsetWidth;
@@ -547,12 +674,21 @@ function closeProfile(refocus = false) {
   profilePanel.dataset.open = 'false';
   profileButton.setAttribute('aria-expanded', 'false');
   profileCloseTimer = setTimeout(() => { profilePanel.hidden = true; }, 160);
-  if (refocus) profileButton.focus();
+  if (refocus) {
+    profileButton.focus();
+    return;
+  }
+  switchView(previousView);
 }
 
 profileButton.addEventListener('click', () => {
   if (profileOpen) closeProfile(true);
   else openProfile();
+});
+
+el('profile-back').addEventListener('click', () => {
+  closeProfile(false);
+  switchView(previousView, true);
 });
 
 document.addEventListener('click', (event) => {
@@ -570,6 +706,8 @@ document.addEventListener('keydown', (event) => {
   if (chatOpen) closeChat(true);
 });
 
+/* ---------- boot ---------- */
+
 async function boot() {
   const [cardsResponse, intentsResponse] = await Promise.all([
     fetch('/api/answers'),
@@ -582,6 +720,7 @@ async function boot() {
   el('profile-topics').textContent = `Sourced topics: ${cards.cards.length}`;
 
   renderCoverage();
+  renderViewTopics();
 
   const chips = el('chips');
   const datalist = el('suggestions');
@@ -595,12 +734,16 @@ async function boot() {
     datalist.append(h('option', { value: suggestion.text }));
   }
 
-  el('ask-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const question = el('question-input').value;
-    if (!question.trim()) return;
-    ask(question);
-  });
+  for (const ctx of Object.values(VIEWS)) {
+    ctx.form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const question = ctx.input.value;
+      if (!question.trim()) return;
+      ask(question, ctx);
+    });
+  }
+
+  await showFlightPanel();
 
   live.textContent = 'Ready. Ask a question or choose an example.';
 }

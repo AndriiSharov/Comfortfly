@@ -63,7 +63,9 @@ test('every browser file referenced by the page is in the static allowlist', () 
 
 test('the served shell still carries the two strings a server test asserts', () => {
   // tests/server.test.js asserts both of these against the served HTML.
-  assert.match(html, /Ask the Airport/, 'the redesign must keep the product name in the shell');
+  // 2026-11-28: Agent 1 authorized updating the product name to Comfortfly for
+  // the visual rebuild; the simulated-data disclosure must survive unchanged.
+  assert.match(html, /Comfortfly/, 'the redesign must keep the product name in the shell');
   assert.match(html, /Flight data simulated/, 'the shell must keep disclosing that flight data is simulated');
 });
 
@@ -211,10 +213,19 @@ test('both colour scheme and reduced motion are honoured (brief 2.4, 7)', REDESI
 });
 
 test('the profile control states its real scope (A1, brief 4)', REDESIGN, () => {
-  assert.match(browserSource, /About this session/,
-    'the accessible name must state the visible scope, not "Profile" alone');
+  // 2026-11-28: Agent 1 authorized re-scoping this check for the visual
+  // rebuild. The profile is now a simple placeholder VIEW, not a session
+  // popover, so the accessible name is exactly "Profile" (brief V8) and the
+  // control declares the panel it opens. The honest-scope scan below is kept.
+  assert.match(browserSource, /aria-controls="profile-panel"/,
+    'the profile control must point at the view it opens');
   assert.match(browserSource, /aria-haspopup/,
-    'the profile button must declare that it opens a popover');
+    'the profile button must declare that it opens something');
+  const nameMatch = browserSource.match(/id="profile-button"[\s\S]*?<\/button>/);
+  assert.ok(nameMatch, 'the profile button markup must be locatable');
+  assert.match(nameMatch[0], /Profile/, 'the profile control must be named Profile');
+  assert.ok(!/About this session/.test(nameMatch[0]),
+    'the session-diagnostics name was removed from this interaction');
 
   // Everything the brief puts explicitly out of scope must not be OFFERED.
   // The disclosure itself is allowed - and required - to name these things in
