@@ -7,6 +7,7 @@
   <meta name="description" content="Comfortfly: source-backed answers for Frankfurt Airport passengers. Departure board, airport services and help with disruption.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2310243A' fill-rule='evenodd' d='M3.5 26 L27.5 4 L29.5 3.2 L22 20 L24 20 L19 28 L3.5 28 Z M11.2 20.2 L16.8 20.2 L16.8 22.8 L11.2 22.8 Z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/map.css">
 </head>
 <body>
   <a class="skip-link" href="#question-input">Skip to the question box</a>
@@ -146,14 +147,14 @@
         </div>
         <div id="map-mount" class="map-mount"></div>
         <p id="map-status" class="map-status"></p>
-        <div class="prose">
+        <div id="map-fallback" class="prose" hidden>
           <div id="map-detail" class="map-detail" hidden></div>
           <section id="map-directory" class="map-directory" aria-labelledby="map-directory-heading">
             <h3 id="map-directory-heading" class="map-subtitle">Places in this release</h3>
             <div id="map-floors" class="chips" aria-label="Filter by floor"></div>
             <div class="search-note">
-              <label for="map-search-input">Search places</label>
-              <input id="map-search-input" type="search" placeholder="e.g. pharmacy, C13, prayer room" autocomplete="off">
+              <label for="map-fallback-search">Search places</label>
+              <input id="map-fallback-search" type="search" placeholder="e.g. pharmacy, C13, prayer room" autocomplete="off">
             </div>
             <p id="map-directory-count" class="map-count"></p>
             <div id="map-places" class="map-places"></div>

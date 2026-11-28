@@ -15,6 +15,8 @@ const STATIC_FILES = {
   '/profile.js': ['src/profile.js', 'text/javascript; charset=utf-8'],
   '/staff.js': ['src/staff.js', 'text/javascript; charset=utf-8'],
   '/savedAnswers.js': ['src/savedAnswers.js', 'text/javascript; charset=utf-8'],
+  '/map.js': ['src/map.js', 'text/javascript; charset=utf-8'],
+  '/map.css': ['src/map.css', 'text/css; charset=utf-8'],
   '/styles.css': ['src/styles.css', 'text/css; charset=utf-8'],
 };
 

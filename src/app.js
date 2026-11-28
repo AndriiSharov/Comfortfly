@@ -309,6 +309,7 @@ const mapState = {
   floorFilter: 'all',
   query: '',
   shown: PLACES_PER_PAGE,
+  moduleUp: false, // Agent 2's map booted; the fallback directory stays hidden
   selectedId: null,
   selectedQuestion: null,
   selectedCardId: null,
@@ -616,7 +617,7 @@ function openPlace(placeId, { from = 'search', control = null } = {}) {
   if (place.floor) {
     mapState.floorFilter = place.floor;
     mapState.query = '';
-    const search = el('map-search-input');
+    const search = el('map-fallback-search');
     if (search) search.value = '';
     mapState.shown = PLACES_PER_PAGE;
     syncFloorButtons();
@@ -633,7 +634,7 @@ function openPlace(placeId, { from = 'search', control = null } = {}) {
   }
 
   const heading = el('map-detail');
-  if (heading) {
+  if (heading && !mapState.moduleUp) {
     heading.setAttribute('tabindex', '-1');
     heading.focus({ preventScroll: false });
     heading.addEventListener('blur', () => heading.removeAttribute('tabindex'), { once: true });
@@ -649,6 +650,7 @@ function returnFromMap() {
   mapState.returnTo = null;
   const bar = el('map-return');
   if (bar) bar.remove();
+  clearMapUrl();
 
   const view = remembered?.view && TAB_IDS.includes(remembered.view) ? remembered.view : 'departures';
 
@@ -725,7 +727,7 @@ function initMapView() {
     }
   }
 
-  el('map-search-input')?.addEventListener('input', (event) => {
+  el('map-fallback-search')?.addEventListener('input', (event) => {
     mapState.query = event.target.value;
     mapState.shown = PLACES_PER_PAGE;
     renderDirectory();
@@ -737,39 +739,84 @@ function initMapView() {
   });
 
   const status = el('map-status');
-  if (status) {
-    if (mapState.failed) {
-      status.dataset.tone = 'warn';
-      status.textContent = 'The place directory could not be loaded, so search and place details are unavailable. Departures, Help, Profile and chat still work. The official airport map is linked below.';
-    } else if (mapState.notice) {
-      status.textContent = mapState.notice;
-    }
-  }
+  const fallback = el('map-fallback');
 
-  // Agent 2's canvas is optional. Hand it the real records and the mount point;
-  // if it throws, say so once and keep the directory usable.
+  // Agent 2's canvas is the map. The directory below it is the fallback the
+  // shell still owns: it is the only thing a passenger can use if the module
+  // fails to load, so it stays hidden whenever the module started.
+  let moduleUp = false;
   if (typeof mapModule?.initMap === 'function' && !mapState.failed) {
     try {
-      mapModule.initMap({
+      moduleUp = Boolean(mapModule.initMap({
         mount: el('map-mount'),
         places: mapState.all,
         planes: mapState.planes,
         onSelect: (placeId) => selectPlace(placeId),
-      });
+      }));
     } catch {
-      mapState.notice = 'The interactive map could not start, so this release shows the searchable place list and the official airport map link instead.';
       const mount = el('map-mount');
       if (mount) mount.replaceChildren();
-      if (status) status.textContent = mapState.notice;
-      live.textContent = 'The interactive map could not start. Place search and details still work.';
+      moduleUp = false;
     }
-  } else if (status && !mapState.failed) {
-    status.dataset.tone = 'warn';
-    status.textContent = 'The interactive map is not available in this build, so this release shows the searchable place list. Each place opens on the official airport map.';
+  }
+
+  if (fallback) fallback.hidden = moduleUp;
+  mapState.moduleUp = moduleUp;
+
+  // The module states its own scale and no-pin caveat beside the canvas, so
+  // repeating the same sentence under it would be noise. The shell only speaks
+  // when the module is absent, and then it has to say what replaced it.
+  if (status) {
+    if (mapState.failed) {
+      status.dataset.tone = 'warn';
+      status.textContent = 'The place directory could not be loaded, so search and place details are unavailable. Departures, Help, Profile and chat still work. The official airport map is linked below.';
+    } else if (moduleUp) {
+      status.textContent = '';
+      status.hidden = true;
+    } else {
+      status.hidden = false;
+      status.dataset.tone = 'warn';
+      status.textContent = mapState.notice
+        ? `${mapState.notice} The searchable place list below replaces it.`
+        : 'The interactive map is not available in this build, so this release shows the searchable place list. Each place opens on the official airport map.';
+    }
   }
 
   renderDirectory();
   renderDetail();
+}
+
+/**
+ * Leave the Map view without leaving `#map?floor=2&place=…` in the address bar.
+ * A stale hash would put the next reload straight back on a place the passenger
+ * has already left, and would overwrite the announcement that follows.
+ */
+function clearMapUrl() {
+  if (/#map(\?|$)/.test(location.hash || '')) {
+    history.replaceState(history.state, '', `${location.pathname}${location.search}`);
+  }
+}
+
+/**
+ * A copied link carries the floor and place in the hash. Agent 2's module reads
+ * and writes that hash itself, but only the shell can decide which tab is on
+ * screen, so without this a shared link restored the place into a hidden Map
+ * tab and the passenger saw the Departures board instead.
+ */
+function viewFromUrl() {
+  const params = /#map\?(.*)$/.exec(location.hash || '');
+  if (!params) return;
+  const wanted = new URLSearchParams(params[1]);
+  const floor = wanted.get('floor');
+  if (floor === '1' || floor === '2') mapState.floorFilter = `Level ${floor}`;
+  const placeId = wanted.get('place');
+  if (placeId && mapState.places.has(placeId)) {
+    mapState.selectedId = placeId;
+  }
+  syncFloorButtons();
+  renderDirectory();
+  renderDetail();
+  switchView('map');
 }
 
 /* ---------- views (tabs) ---------- */
@@ -782,6 +829,8 @@ let previousView = 'departures';
 
 function switchView(id, focusTab = false) {
   if (!TAB_IDS.includes(id)) return;
+  // Only the Map view owns the hash, so leaving it drops the deep link.
+  if (id !== 'map') clearMapUrl();
   activeView = id;
   for (const tabId of TAB_IDS) {
     const tab = el(`tab-${tabId}`);
@@ -1503,6 +1552,7 @@ async function boot() {
   // is recorded in mapState.failed and reported in the Map view only.
   await loadPlaceDirectory();
   initMapView();
+  viewFromUrl();
 
   live.textContent = 'Ready. Ask a question or choose an example.';
 }
