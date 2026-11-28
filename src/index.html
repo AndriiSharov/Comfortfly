@@ -129,6 +129,9 @@
             <label for="help-search-input">Search help questions</label>
             <input id="help-search-input" type="search" placeholder="e.g. cancelled, delayed" autocomplete="off">
           </div>
+          <section id="staff-phrases" class="staff-phrases" aria-labelledby="staff-heading">
+            <h3 id="staff-heading" class="staff-title">Show airport staff</h3>
+          </section>
           <p class="coverage-pointer">Comfortfly answers questions about this airport from official sources. It does not book, change or cancel flights, and it cannot access a booking or an account. For anything it cannot answer, the answer says so and points to a staffed Service Point.</p>
         </div>
       </div>
@@ -184,5 +187,6 @@
   <script type="module" src="/app.js"></script>
   <!-- Loaded on its own so a failure here cannot take /app.js with it. -->
   <script type="module" src="/profile.js"></script>
+  <script type="module" src="/staff.js"></script>
 </body>
 </html>
