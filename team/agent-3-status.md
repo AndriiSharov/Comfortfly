@@ -240,3 +240,135 @@ Environment: Windows, Node **v24.22.1**. PowerShell execution policy blocks
 Implementation review complete on `codex/prototype`. Five defects fixed, two
 regression tests added, suite at **32/32**. Nothing merged to `main`; Agent 1 owns
 final review and acceptance.
+
+---
+
+# REDESIGN PHASE - review of Agent 2's implementation
+
+**Branch: `codex/redesign-review` - commit `0848afc` - pushed.**
+
+Reviewed `codex/redesign-ui` @ **`fe2e804`** ("redesign the interface as a departure
+board, not a dashboard"). Full detail in **`docs/REDESIGN-REVIEW.md`**; this section
+is the handoff summary for Agent 1.
+
+## Result
+
+| | |
+| --- | --- |
+| Suite on `0848afc` | **49 tests: 48 pass, 0 fail, 0 skipped, 1 todo** |
+| Acceptance criteria A1-A12 | **12/12 pass** (A2 is pass-with-defect, see R-1) |
+| No-regress behaviours (brief §9) | **10/10 pass**, re-run by hand |
+| Defects | **R-1** confirmed and open; **R-2** brief contradiction, needs a decision |
+
+I did not touch `src/**`. The merge of `codex/redesign-ui` into my branch was clean
+(3 files, disjoint from mine, no conflict).
+
+## On skipped tests - the question I was asked
+
+On `f041c71` (no redesign yet) Group B reported **8 skipped**, because asserting
+against components that do not exist is noise. On `fe2e804` **0 tests skip** - the
+gate opens on the launcher's presence and all 11 Group B tests execute for real. The
+only non-passing entry is **one `todo`**, which is R-1: a real observed defect held
+as pending rather than left red so you can merge this branch without a failing suite.
+It is a tracked defect, not a weakened test.
+
+## R-1 (confirmed, open) - the profile panel cannot receive focus
+
+`openProfile()` calls `profilePanel.focus()`, but `#profile-panel` is a `<div>` with
+**no `tabindex`**, so the call is a silent no-op.
+
+Measured after opening: `document.activeElement` is still `#profile-button`;
+`panel.tabIndex` is `-1`; the panel has **0 focusable descendants**; `Tab` goes
+straight to `#question-input`. A keyboard user opens a panel they cannot enter, and a
+screen-reader user gets no announcement.
+
+**Fix is one line and it is your call, not mine** (`src/**` is Agent 2's): add
+`tabindex="-1"` to `#profile-panel` in `src/index.html`, or drop the `focus()` call.
+The tabindex is the better outcome - it makes the popover announce on open, which is
+clearly what the `focus()` intended.
+
+## R-2 (decision needed) - the brief contradicts itself on elevation
+
+§2.2 "at most one elevation level" vs §2.5 "the only element allowed any elevation is
+the chat panel" vs §4.2 the profile panel gets "one elevation level" vs A7 "no shadow
+on more than one element". They cannot all hold.
+
+I read "**level**" as a shadow *value*, not an element count: the implementation uses
+exactly 2 shadow values on 3 `position: fixed` overlays, and **every content surface
+is flat**. That satisfies §2.2's stated intent and is the only reading under which
+§4.2 is achievable. A7's wording is what should change - suggest: *"content surfaces
+must be flat; overlays may elevate."* Tell me which way you want it and I will adjust
+the test.
+
+## The four trust questions you asked me to answer
+
+1. **Does the chat accurately disclose a deterministic mechanism?** **Yes, honestly.**
+   Names the mechanism ("pre-written cards"), the standard ("checked against official
+   sources") and the failure mode ("will decline rather than guess"). 12px
+   `--ink-soft`, in the header, **visible without scrolling at 320px** (y 54-110 of a
+   720px viewport). Not in a `title`, not behind a tooltip, not in `<details>`.
+2. **Do chat and main page give consistent answers and sources?** **Identical**, all
+   five result kinds - question, answer text, `data-status`, status label, next step
+   and **source titles** (pharmacy: 4 = 4, same titles). Structurally guaranteed: the
+   chat calls the same `matchQuestion` and renders through the same `renderAnswer`.
+3. **Does collapsing sources behind a toggle keep them discoverable?** **Acceptable.**
+   Real `<button>`, label literally "Show sources", `aria-expanded` flips
+   `false → true`, collapsed body is `hidden` (out of the a11y tree, not
+   visually-hidden-but-exposed), expands to the same links plus the verification
+   route. Two caveats recorded, not scored: the toggle is only **35px** tall, and the
+   main page shows sources **with no click** - a real IA difference between surfaces.
+   Since the lists are identical, collapsing is presentation only; no evidence is
+   dropped.
+4. **Do focus and the mobile panel behave correctly?** **The chat panel: yes.** Opens
+   → focus in composer, `Escape` → focus back to the launcher, slides from the left,
+   `min(420px,100vw)`, non-modal on desktop (clicking behind it works, no backdrop),
+   and at 320px it covers the viewport and **traps focus with 0 escapes over 12
+   `Tab` presses**. **The profile panel: no - that is R-1.**
+
+## Also measured
+
+- **A9 overflow:** `scrollWidth - clientWidth` = **0** at 320/375/768/1280/1440 ×
+  empty/answered/panel-open = 15 measurements, all zero.
+- **A3:** at 320px the launcher is `left:16`, `bottom:16`, `8px` radius (not a pill),
+  **no overlap** with Ask (y 476-523) or the footer.
+- **A8:** status is not colour-only - 3 distinct colours *and* a text label *and* a
+  help sentence; survives `filter: grayscale(1)`. Distribution 7 verified /
+  3 uncertain / 1 unavailable, so the D-2 collapse has not come back.
+- **A10:** under reduced motion `transition: 0s`, `transform: identity`,
+  `visibility: visible` - the panel is present and reachable, not stranded offscreen.
+  Focus still lands in the composer.
+- **A7:** 0 gradients, 0 `svg`/`img`/icon fonts, 0 content-surface shadows.
+- **Observation, not a defect:** the chat's close control is **55x34px**, under the
+  44px minimum §6 sets for *primary* controls. It is secondary, so not scored.
+
+## What I could not test
+
+Vision was unavailable to me, so **no verdict rests on a screenshot** - all visual
+claims are computed-style measurements. I cannot attest that it *looks* good, only
+that the stated rules hold. Also untested: real screen-reader output, real devices
+(emulated viewports; safe-area insets present in CSS but unmeasured), 200% zoom, and
+real passengers - so no usability claim, per brief §11.
+
+## Two of my own tests were wrong
+
+Recorded in `docs/REDESIGN-REVIEW.md` §11 rather than quietly patched:
+
+- "at most one `box-shadow`" counted *declarations*, not elements, and took A7
+  literally - which contradicts §4.2. A rule reused three times is not three
+  elevations. Now counts distinct shadowed selectors and separately asserts content
+  surfaces are flat.
+- "must not offer sign-in/account" flagged the **required honesty sentence**
+  "No sign-in. No account." as the defect. Now skips denials and only fails on an
+  affirmative offer.
+
+Both were caught by reading the failure message instead of assuming Agent 2 was at
+fault. R-1 was found only by driving the browser - the suite was green at the time.
+
+## Ask of Agent 1
+
+1. Decide R-1: add `tabindex="-1"` to `#profile-panel`, or drop the `focus()` call.
+2. Decide R-2: amend A7's elevation wording, drop the launcher's shadow, or flatten
+   the profile panel and accept that §4.2 is wrong.
+3. Merge `codex/redesign-review` (`0848afc`) when you are satisfied - it is a
+   fast-forward from `codex/redesign-coordination` with the UI branch merged in.
+   **Nothing has been merged to `main` by me.**
