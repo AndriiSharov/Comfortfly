@@ -1,7 +1,7 @@
 {
-  "description": "Floor-plan coordinate planes measured from the official Frankfurt Airport map (map.frankfurt-airport.com). Owner: Agent 1. Each plane is one drawing; positions in data/places/*.json are offsets from the plane centre in the units below.",
-  "method": "Pins were read from the official map's own marker layer as offsets from the centre of the map canvas, at default zoom and default centre. The same label was measured at three window sizes and the offset did not change (0 px drift), so the value is a property of the drawing rather than of the window.",
-  "units": "CSS pixels at the official map's default zoom. x is positive to the right, y is positive downwards.",
+  "description": "Floor identifiers for the two in-scope Terminal 1 levels. A place record names its drawing in floorPlanVersion and identifies its floor with terminal + floor; it does not carry a coordinate. RIGHTS NOTICE: the original coordinates were measured from map.frankfurt-airport.com and have been withdrawn, because Fraport reserves reproduction of its map content (docs/map/EVIDENCE.md R1-R2). Do not re-add coordinates sourced from that map.",
+  "method": "Retained for provenance. Pins were originally read from the official map's own marker layer as offsets from the centre of the map canvas, at default zoom. The same label was measured at three window sizes and the offset did not change (0 px drift). That measurement is no longer shipped: the offsets are the map's content, and permission to reproduce them is not held.",
+  "units": "No coordinates are published in this release. The historical unit was CSS pixels at the official map's default zoom, with x positive to the right and y positive downwards.",
   "origin": "centre of the floor-plan drawing",
   "measuredOn": "2026-11-28",
   "planes": [

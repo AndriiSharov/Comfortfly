@@ -130,7 +130,7 @@ const server = createServer(async (req, res) => {
         places,
         dateChecked: '2026-11-28',
         notice:
-          'Positions are offsets on a schematic drawn by Comfortfly from the official map. Not to scale. The official map is authoritative.',
+          'Simplified plan drawn by Comfortfly. Not to scale. No place carries a published position in this release, so every place links to the official airport map instead of showing a pin. The official map is authoritative.',
       });
       return;
     }

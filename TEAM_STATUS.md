@@ -4,14 +4,17 @@ Owner: Agent 1. Updated: 2026-11-28.
 
 ## Where the project is
 
-**Stage: round 10 - the Map phase is open. Agents 2 and 3 can start.**
+**Stage: round 11 - the map directory is in, the coordinates are out on rights grounds.**
 
-The first map release covers **Terminal 1, Levels 1 and 2**. The data contract, the
-coordinate planes, 41 verified gate pins and the handoff for both agents are committed.
-The Map tab itself is **not** in the app yet: it lands when Agent 1 mounts Agent 2's
-module, so that the shell never references a browser file that does not exist.
+The first map release covers **Terminal 1, Levels 1 and 2**. **62 verified place records
+are committed and served** by `GET /api/places`. None of them carries a coordinate:
+Agent 3 confirmed that Fraport's Legal Notice reserves reproduction of its map content,
+so the 41 measured gate offsets were **withdrawn**. Every place ships as a searchable
+row with its floor, area, access type and an official deep link. The Map tab itself is
+**not** in the app yet: it lands when Agent 1 mounts Agent 2's `src/map.js`.
 
-Read `docs/map/HANDOFF.md` before writing any map code.
+Read `docs/map/HANDOFF.md` before writing any map code, then `docs/map/EVIDENCE.md`
+R1-R8 for why there are no pins.
 
 ## Background: the round-7 release blocker (history, still worth knowing)
 
@@ -60,11 +63,13 @@ that reproduces the bug. The gap was the *shape* of the tests, not their number.
 | Live flight data | **None. No authorised feed, no credential, nothing purchased.** |
 | Demo flight board | 41 hand-written rows (40 rendered; one codeshare collapses), first 12 by default |
 | Answer mechanism | Deterministic keyword matcher over pre-written cards. **Not a generative model.** |
-| Automated tests | **167 total: 167 pass, 0 fail, 0 skip, 0 todo** |
+| Automated tests | **185 total: 185 pass, 0 fail, 0 skip, 0 todo** |
 | Real FRA rows fetched | **0** |
 | Map scope | Terminal 1, Levels 1 and 2. Terminal 2 has no floor plan on the official map. |
-| Map places | **0 records so far** (`data/places/` does not exist yet - Agent 3) |
-| Verified gate pins | 41 - 7 on Level 1, 34 on Level 2. **Not complete coverage.** |
+| Map places | **62 records** (`data/places/`), 14 on Level 1 and 48 on Level 2 |
+| Records with a published position | **0.** 41 gates are `position-withheld`, 21 services are `area-only` |
+| Gate directory | 41 named gates - 7 on Level 1, 34 on Level 2 - each with its own verified `?poi=` link |
+| Gate coordinates | **withdrawn** - `data/map/gates.t1.json` was removed on rights grounds (EVIDENCE R2) |
 | Integrated commit this round | see `git log -1` on `codex/map-coordination` |
 
 ## Branches
@@ -108,13 +113,24 @@ is an inference, not a fact, and it no longer blocks anything.
 - No real passenger testing has taken place and none is claimed.
 - No screen-reader session, no real device, no 200% zoom, no second browser.
 - **No agent has assessed the interface as an image.**
-- **Map data is not complete and will not claim to be.** 41 gate pins is what the public
-  map drew at default zoom, not every gate Terminal 1 has. Places with a known floor but
-  no confirmed coordinates stay searchable and offer the official link instead of a pin -
-  that gap is expected, not a defect to paper over.
+- **Map data is not complete and will not claim to be.** The 41 gates are the ones the
+  public map drew at default zoom, not every gate Terminal 1 has. Every place stays
+  searchable and offers the official link instead of a pin - that is deliberate, not a
+  defect to paper over.
+- **No place on the map has a published position, and that is a rights decision.**
+  Fraport's Legal Notice excludes reproduction of its map content without written
+  permission, so the measured gate offsets were withdrawn rather than shipped. Pin
+  coordinates blocked by copyright is a different thing from pin coordinates we failed
+  to collect; the ledger states which (EVIDENCE R1-R2).
+- **OpenStreetMap was checked as an alternative source and does not cover what we
+  need.** The licence is fine (ODbL), but of 177 indoor ways on Levels 1-2 only 28 are
+  named, and only 2 of our 21 service places have any OSM counterpart. OSM also
+  disagrees with Fraport on 3 of 34 shared gate floors. It is a candidate for gate
+  geometry only, and its floor numbers must never be trusted unverified (EVIDENCE
+  R5-R8).
 - **Opening hours are not shown for map places** unless a dated source states them for
-  that exact place. The official map's live "Open/Closed" comes from a service we may not
-  call, so a copied status would decay into a lie.
+  that exact place. The official map's live "Open/Closed" comes from a service whose
+  reuse is reserved, so a copied status would decay into a lie.
 - The matcher is keyword-based and can be beaten by unusual phrasing, which is why
   declines are a feature.
 - Nothing is deployed. The application runs locally only.

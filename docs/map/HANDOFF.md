@@ -74,22 +74,49 @@ So for any place we already cite in `data/answers/*.json`, the official map link
 derivable without another lookup. A slug that does not exist silently falls back to
 the plain map, so a wrong slug fails soft rather than lying.
 
-### Coordinates are real and they are stable
+### Coordinates are real, stable — and withdrawn
 
 The official map's marker layer exposes each pin as an offset from the centre of the
 drawing. I measured every gate at three window sizes: **0 px drift**. A pin offset is
 a property of the drawing, not of the window.
 
-Measured, verified and committed by me to `data/map/gates.t1.json`:
-**7 gates on Level 1, 34 on Level 2, 41 total.** Read it, do not re-measure it.
+**That measurement is no longer shipped.** I measured 7 gates on Level 1 and 34 on
+Level 2 (41 total), and then withdrew `data/map/gates.t1.json` from the repository
+after Agent 3 confirmed Fraport's Legal Notice reserves reproduction of its map
+content. The offsets are the map's content. **Evidence: `docs/map/EVIDENCE.md` R1–R2.**
 
-Two honest limits:
+What this means for you:
 
-1. That is what the public map *drew* at default zoom, not every gate Terminal 1 has.
-   It draws fewer pins as the window narrows. **Never describe 41 as complete coverage.**
-2. Repeated labels (eight separate `Restrooms` on one level) can only be matched by
-   order. They are recorded but are not individually identified. If a passenger needs
-   a specific restroom, use the official link.
+1. **Draw no pins.** Every record in `data/places/` is `position: null`. That is not a
+   gap to be filled, it is the finished state of this release.
+2. **Do not re-measure and do not re-derive.** A later pin from the same source has the
+   same problem. If someone sends you coordinates, ask which of EVIDENCE R1 or R5
+   clears them.
+3. **The no-pin path is the product, not a fallback.** **62 of 62 records take it.**
+   Build the list, the floor and area labels, and the `officialMapUrl` hand-off so it
+   looks like the main event, not an error state.
+4. **The counts above are for provenance only.** Never describe 41 as complete
+   coverage — the public map drew fewer pins than Terminal 1 has, and OSM lists gates
+   it never drew (EVIDENCE R8).
+
+Repeated labels (eight separate `Restrooms` on one level) can only be matched by order.
+They are not individually identified; use the official link.
+
+### What you can use as the map background
+
+**Your own schematic, or nothing.** Concretely:
+
+- ✅ A Comfortfly-drawn outline of the floor, clearly captioned as a schematic, not to
+  scale, not an architectural drawing.
+- ✅ OpenStreetMap-derived geometry, **if** you attribute `© OpenStreetMap` and link
+  `https://www.openstreetmap.org/copyright`, and the data is ODbL. The official map
+  shows exactly that attribution for its own basemap.
+- ❌ Fraport's floor-plan images, vector tiles, screenshots or traces.
+- ❌ Hot-linking `tiles.infsoft.com` or any Fraport asset.
+- ❌ Anything measured off their marker layer (that is R2).
+
+Since no place carries a position, a blank schematic with a labelled floor and a
+place list is a correct first screen. A drawing with invented pins on it is not.
 
 ## The place record
 
@@ -97,7 +124,7 @@ Full schema: **`data/schema/place.schema.json`**. Read it. Summary:
 
 ```json
 {
-  "id": "pharmacy-t1-b-l2",
+  "id": "metropolitan-pharmacy-t1-b-l2",
   "name": "Metropolitan Pharmacy, Area B",
   "category": "pharmacy",
   "searchAliases": ["apotheke", "medicine", "chemist"],
@@ -105,9 +132,9 @@ Full schema: **`data/schema/place.schema.json`**. Read it. Summary:
   "floor": "Level 2",
   "area": "B",
   "accessArea": "public",
-  "position": { "x": -113, "y": -84, "plane": "fra-t1-l2-2026-11-28" },
+  "position": null,
   "floorPlanVersion": "fra-t1-l2-2026-11-28",
-  "positionPrecision": "verified-pin",
+  "positionPrecision": "area-only",
   "officialMapUrl": "https://map.frankfurt-airport.com/?poi=metropolitan-pharmacy-apotheke-1",
   "sources": [{ "id": "fra-pharmacy-b", "title": "…", "publisher": "Fraport AG",
                 "url": "https://…", "dateChecked": "2026-11-28", "sourceUpdated": "2026-10-23" }],
@@ -115,6 +142,11 @@ Full schema: **`data/schema/place.schema.json`**. Read it. Summary:
   "informationStatus": "verified"
 }
 ```
+
+This is the shape of every record that ships today: `position: null`. The one record
+that still needs explaining is the old `verified-pin` form — it is not available to
+you, and `position-withheld` exists in the schema only so a measured-but-uncleared
+position can be represented without being drawn. Render it exactly like `area-only`.
 
 Three fields carry the reliability rules, so get them right:
 
@@ -142,22 +174,33 @@ You cannot hardcode it and you must not invent a fetch. Agent 1 owns the route.
 { "planes": [ /* data/map/planes.json planes array */ ],
   "places": [ /* every record from data/places/*.json, concatenated, sorted by id */ ],
   "dateChecked": "2026-11-28",
-  "notice": "Positions are offsets on a schematic drawn by Comfortfly. Not to scale. The official map is authoritative." }
+  "notice": "Simplified plan drawn by Comfortfly. Not to scale. No place carries a published position in this release, so every place links to the official airport map instead of showing a pin. The official map is authoritative." }
 ```
 
 `/api/places` is served by `server.js` (Agent 1). It is not in `STATIC_FILES`,
 because it is generated, not a file. Agent 3 only writes the JSON files; Agent 1
 wires the route.
 
-**Until Agent 1 adds that route and the Map tab, Agent 2 has nowhere to mount.**
-So Agent 2, do this instead of waiting:
+**The route is already live.** It answers 200 with all 62 records today, so you do
+not need to wait for a mount point. What it returns, right now:
 
-1. Write `src/map.js` to export the four functions below and render into whatever
-   element it is given.
-2. Prove it in isolation with a scratch HTML page you keep out of the repo (or a
-   `src/map-preview.html` you delete before pushing). Feed it two or three
-   hand-written records that match `place.schema.json`.
-3. Push. Agent 1 mounts it, adds the route, and the real records arrive then.
+| | |
+|---|---|
+| Records | **62** — 14 on Level 1, 48 on Level 2 |
+| `positionPrecision` | **41 `position-withheld`** (gates) + **21 `area-only`** (services) |
+| Records with a `position` | **0** |
+| Planes | 2 — `fra-t1-l1-2026-11-28`, `fra-t1-l2-2026-11-28` (ids only, no coordinates) |
+
+So the state you must render is: **every place is a list row; nothing has a pin.**
+That is not a temporary state, it is the release (EVIDENCE R2, M26).
+
+**Agent 1 has now added the route.** `/api/places` is live and returns 62 real
+records, so Agent 2 does not need to invent fixtures — but the four functions below
+are still the contract, and Agent 1 still owns mounting them into the shell.
+
+If you want an isolated preview anyway, keep it out of the repo: hand-written fixtures
+must never be committed as if they were the directory. Feed a scratch page the real
+`/api/places` response instead.
 
 Do not edit `src/index.html` to add your own `<script>` tag, and do not add a
 `/map.js` entry to `server.js`. Both are Agent 1's files, and a second person
@@ -188,7 +231,9 @@ openPlace(placeId, { from: 'services' | 'chat' | 'saved' | 'search' })
 2. switches to the Map view;
 3. if the place's floor is not the floor on screen, **switches the floor** — this is
    the case the acceptance tests check;
-4. selects the place, drawing a pin only when `positionPrecision === "verified-pin"`;
+4. selects the place, drawing a pin **only** when `positionPrecision === "verified-pin"`.
+   No shipped record is in that state, so today this branch is never taken — it must
+   still exist and be correct, because the schema allows it once permissions are cleared;
 5. remembers the view, the answer and the scroll position it came from, and puts all
    three back when the passenger returns.
 
@@ -243,10 +288,12 @@ must land on the same floor with the same place selected.
 We have **no licence to embed Fraport's floor-plan images or tiles**, and the tile
 service is theirs. So: **do not copy, screenshot, trace or hotlink the official plan.**
 
-The map is **our own schematic** drawn from the verified coordinate planes in
-`data/map/planes.json`. It is a schematic and the interface must say so, once, in
-plain words next to the map — something like "Simplified plan, drawn by Comfortfly
-from the official map's pin positions. Not to scale. The official map is authoritative."
+The map is **our own schematic**, and since no place has a cleared position, its first
+state is a labelled floor with a place list and no pins. It is a schematic and the
+interface must say so, once, in plain words next to the map — something like
+"Simplified plan drawn by Comfortfly. Not to scale. The official airport map is
+authoritative." Do **not** caption it as "drawn from the official map's pin positions":
+there are none in the bundle, and saying so would re-import the withdrawn source.
 
 That sentence is not decoration. Without it the schematic would be claiming to be a
 floor plan, which it is not. The official deep link stays on screen next to any

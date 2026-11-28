@@ -61,6 +61,15 @@
       "description": "Floor label as the source states it, e.g. 'Level 1', 'Level 2', 'Level U1'. String, not a number, because levels are not a contiguous integer range across the airport.",
       "pattern": "^Level "
     },
+    "zoneLevel": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Optional. The terminal level as published by the source, kept verbatim, because the source's numbering is not the same as our floor-plan numbering. Example: Area Z is published as Level 3 while our plans call the departures level 'Level 2'. Present only when the source states a level that disagrees with `floor` or that lies outside the floor plans in scope."
+    },
+    "zoneLevelCountsAs": {
+      "type": ["string", "null"],
+      "description": "Optional. The published zone level that our `floor` numbering is counting. Null when the source's level and our floor mean the same thing."
+    },
     "area": {
       "type": ["string", "null"],
       "description": "Terminal area letter or name, e.g. 'A', 'B', 'Z'. Null when the source does not state it."
@@ -90,8 +99,8 @@
     },
     "positionPrecision": {
       "type": "string",
-      "enum": ["verified-pin", "area-only", "unknown"],
-      "description": "verified-pin = a position on the correct floor plan was confirmed against the official map. area-only = the floor is known but no position was confirmed; show the place in a list with an official link, never a pin. unknown = the location is not documented; say so."
+      "enum": ["verified-pin", "area-only", "position-withheld", "unknown"],
+      "description": "verified-pin = a position on the correct floor plan was confirmed against the official map. area-only = the floor is known but no position was confirmed; show the place in a list with an official link, never a pin. position-withheld = a position was measured but its reuse is not cleared, so it is deliberately absent from this file; render it exactly like area-only. unknown = the location is not documented; say so."
     },
     "sources": {
       "type": "array",

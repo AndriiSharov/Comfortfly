@@ -109,13 +109,13 @@ test('the places route returns the map contract even before any place exists', a
   for (const place of body.places) {
     assert.ok(planeIds.has(place.position?.plane ?? place.floorPlanVersion),
       `${place.id} must reference a plane the response actually ships`);
-    if (place.position) {
-      assert.equal(place.positionPrecision, 'verified-pin',
-        `${place.id} has coordinates, so it must be marked verified-pin`);
-    } else {
-      assert.ok(['area-only', 'unknown'].includes(place.positionPrecision),
-        `${place.id} has no coordinates, so it must not claim a verified pin`);
-    }
+    // No coordinate reuse is cleared (docs/map/EVIDENCE.md R1-R2), so nothing
+    // in the bundle may claim a drawn pin. This is the route-level twin of the
+    // same rule in tests/places.test.js.
+    assert.equal(place.position, null,
+      `${place.id} ships a coordinate, but no coordinate rights are cleared`);
+    assert.ok(['area-only', 'position-withheld', 'unknown'].includes(place.positionPrecision),
+      `${place.id} has no coordinates, so it must not claim a verified pin`);
   }
 });
 

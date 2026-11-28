@@ -1,0 +1,454 @@
+[
+  {
+    "id": "accessible-toilet-t1-a-l1",
+    "name": "Accessible Toilet, Area A",
+    "category": "accessibility",
+    "searchAliases": [
+      "toilet",
+      "accessible toilet",
+      "wheelchair toilet",
+      "wc",
+      "restroom",
+      "barrier free"
+    ],
+    "terminal": "Terminal 1",
+    "floor": "Level 1",
+    "area": "A",
+    "accessArea": "public",
+    "position": null,
+    "floorPlanVersion": "fra-t1-l1-2026-11-28",
+    "positionPrecision": "area-only",
+    "sources": [
+      {
+        "id": "fra-special-needs",
+        "title": "Special Needs",
+        "publisher": "Fraport AG",
+        "url": "https://www.frankfurt-airport.com/en/travel-planning/special-needs.html",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": "2026-08-24"
+      },
+      {
+        "id": "fra-map-t1-poi",
+        "title": "Airport map, Terminal 1 - place directory and per-place panels",
+        "publisher": "Fraport AG (map by infsoft)",
+        "url": "https://map.frankfurt-airport.com/?v=map&a=t1",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": null
+      }
+    ],
+    "officialMapUrl": "https://map.frankfurt-airport.com/?poi=222-1759",
+    "dateChecked": "2026-11-28",
+    "informationStatus": "verified",
+    "notes": "Wheelchair-accessible toilet on Level 1, Area A. The terminal has many; this record is one specific location. Where two toilets sit in the same area of the same level, the reference in the name is the map's own facility reference and matches the official deep link."
+  },
+  {
+    "id": "accessible-toilet-t1-a-l2-222-2047",
+    "name": "Accessible Toilet, Area A (ref 222-2047)",
+    "category": "accessibility",
+    "searchAliases": [
+      "toilet",
+      "accessible toilet",
+      "wheelchair toilet",
+      "wc",
+      "restroom",
+      "barrier free"
+    ],
+    "terminal": "Terminal 1",
+    "floor": "Level 2",
+    "area": "A",
+    "accessArea": "after-security",
+    "position": null,
+    "floorPlanVersion": "fra-t1-l2-2026-11-28",
+    "positionPrecision": "area-only",
+    "sources": [
+      {
+        "id": "fra-special-needs",
+        "title": "Special Needs",
+        "publisher": "Fraport AG",
+        "url": "https://www.frankfurt-airport.com/en/travel-planning/special-needs.html",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": "2026-08-24"
+      },
+      {
+        "id": "fra-map-t1-poi",
+        "title": "Airport map, Terminal 1 - place directory and per-place panels",
+        "publisher": "Fraport AG (map by infsoft)",
+        "url": "https://map.frankfurt-airport.com/?v=map&a=t1",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": null
+      }
+    ],
+    "officialMapUrl": "https://map.frankfurt-airport.com/?poi=222-2047",
+    "dateChecked": "2026-11-28",
+    "informationStatus": "verified",
+    "notes": "Wheelchair-accessible toilet on Level 2, Area A. The terminal has many; this record is one specific location. Where two toilets sit in the same area of the same level, the reference in the name is the map's own facility reference and matches the official deep link. After security, zone SCHENGEN A."
+  },
+  {
+    "id": "accessible-toilet-t1-a-l2-222-2356",
+    "name": "Accessible Toilet, Area A (ref 222-2356)",
+    "category": "accessibility",
+    "searchAliases": [
+      "toilet",
+      "accessible toilet",
+      "wheelchair toilet",
+      "wc",
+      "restroom",
+      "barrier free"
+    ],
+    "terminal": "Terminal 1",
+    "floor": "Level 2",
+    "area": "A",
+    "accessArea": "after-security",
+    "position": null,
+    "floorPlanVersion": "fra-t1-l2-2026-11-28",
+    "positionPrecision": "area-only",
+    "sources": [
+      {
+        "id": "fra-special-needs",
+        "title": "Special Needs",
+        "publisher": "Fraport AG",
+        "url": "https://www.frankfurt-airport.com/en/travel-planning/special-needs.html",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": "2026-08-24"
+      },
+      {
+        "id": "fra-map-t1-poi",
+        "title": "Airport map, Terminal 1 - place directory and per-place panels",
+        "publisher": "Fraport AG (map by infsoft)",
+        "url": "https://map.frankfurt-airport.com/?v=map&a=t1",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": null
+      }
+    ],
+    "officialMapUrl": "https://map.frankfurt-airport.com/?poi=222-2356",
+    "dateChecked": "2026-11-28",
+    "informationStatus": "verified",
+    "notes": "Wheelchair-accessible toilet on Level 2, Area A. The terminal has many; this record is one specific location. Where two toilets sit in the same area of the same level, the reference in the name is the map's own facility reference and matches the official deep link. After security, zone SCHENGEN A."
+  },
+  {
+    "id": "accessible-toilet-t1-b-l1-200-1529",
+    "name": "Accessible Toilet, Area B",
+    "category": "accessibility",
+    "searchAliases": [
+      "toilet",
+      "accessible toilet",
+      "wheelchair toilet",
+      "wc",
+      "restroom",
+      "barrier free"
+    ],
+    "terminal": "Terminal 1",
+    "floor": "Level 1",
+    "area": "B",
+    "accessArea": "public",
+    "position": null,
+    "floorPlanVersion": "fra-t1-l1-2026-11-28",
+    "positionPrecision": "area-only",
+    "sources": [
+      {
+        "id": "fra-special-needs",
+        "title": "Special Needs",
+        "publisher": "Fraport AG",
+        "url": "https://www.frankfurt-airport.com/en/travel-planning/special-needs.html",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": "2026-08-24"
+      },
+      {
+        "id": "fra-map-t1-poi",
+        "title": "Airport map, Terminal 1 - place directory and per-place panels",
+        "publisher": "Fraport AG (map by infsoft)",
+        "url": "https://map.frankfurt-airport.com/?v=map&a=t1",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": null
+      }
+    ],
+    "officialMapUrl": "https://map.frankfurt-airport.com/?poi=200-1529",
+    "dateChecked": "2026-11-28",
+    "informationStatus": "verified",
+    "notes": "Wheelchair-accessible toilet on Level 1, Area B. The terminal has many; this record is one specific location. Where two toilets sit in the same area of the same level, the reference in the name is the map's own facility reference and matches the official deep link."
+  },
+  {
+    "id": "accessible-toilet-t1-b-l2-203-2040",
+    "name": "Accessible Toilet, Area B (ref 203-2040)",
+    "category": "accessibility",
+    "searchAliases": [
+      "toilet",
+      "accessible toilet",
+      "wheelchair toilet",
+      "wc",
+      "restroom",
+      "barrier free"
+    ],
+    "terminal": "Terminal 1",
+    "floor": "Level 2",
+    "area": "B",
+    "accessArea": "public",
+    "position": null,
+    "floorPlanVersion": "fra-t1-l2-2026-11-28",
+    "positionPrecision": "area-only",
+    "sources": [
+      {
+        "id": "fra-special-needs",
+        "title": "Special Needs",
+        "publisher": "Fraport AG",
+        "url": "https://www.frankfurt-airport.com/en/travel-planning/special-needs.html",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": "2026-08-24"
+      },
+      {
+        "id": "fra-map-t1-poi",
+        "title": "Airport map, Terminal 1 - place directory and per-place panels",
+        "publisher": "Fraport AG (map by infsoft)",
+        "url": "https://map.frankfurt-airport.com/?v=map&a=t1",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": null
+      }
+    ],
+    "officialMapUrl": "https://map.frankfurt-airport.com/?poi=203-2040",
+    "dateChecked": "2026-11-28",
+    "informationStatus": "verified",
+    "notes": "Wheelchair-accessible toilet on Level 2, Area B. The terminal has many; this record is one specific location. Where two toilets sit in the same area of the same level, the reference in the name is the map's own facility reference and matches the official deep link."
+  },
+  {
+    "id": "accessible-toilet-t1-b-l2-205-2526",
+    "name": "Accessible Toilet, Area B (ref 205-2526)",
+    "category": "accessibility",
+    "searchAliases": [
+      "toilet",
+      "accessible toilet",
+      "wheelchair toilet",
+      "wc",
+      "restroom",
+      "barrier free"
+    ],
+    "terminal": "Terminal 1",
+    "floor": "Level 2",
+    "area": "B",
+    "accessArea": "after-security",
+    "position": null,
+    "floorPlanVersion": "fra-t1-l2-2026-11-28",
+    "positionPrecision": "area-only",
+    "sources": [
+      {
+        "id": "fra-special-needs",
+        "title": "Special Needs",
+        "publisher": "Fraport AG",
+        "url": "https://www.frankfurt-airport.com/en/travel-planning/special-needs.html",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": "2026-08-24"
+      },
+      {
+        "id": "fra-map-t1-poi",
+        "title": "Airport map, Terminal 1 - place directory and per-place panels",
+        "publisher": "Fraport AG (map by infsoft)",
+        "url": "https://map.frankfurt-airport.com/?v=map&a=t1",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": null
+      }
+    ],
+    "officialMapUrl": "https://map.frankfurt-airport.com/?poi=205-2526",
+    "dateChecked": "2026-11-28",
+    "informationStatus": "verified",
+    "notes": "Wheelchair-accessible toilet on Level 2, Area B. The terminal has many; this record is one specific location. Where two toilets sit in the same area of the same level, the reference in the name is the map's own facility reference and matches the official deep link. After security, zone NON SCHENGEN B."
+  },
+  {
+    "id": "accessible-toilet-t1-c-l1",
+    "name": "Accessible Toilet, Area C",
+    "category": "accessibility",
+    "searchAliases": [
+      "toilet",
+      "accessible toilet",
+      "wheelchair toilet",
+      "wc",
+      "restroom",
+      "barrier free"
+    ],
+    "terminal": "Terminal 1",
+    "floor": "Level 1",
+    "area": "C",
+    "accessArea": "public",
+    "position": null,
+    "floorPlanVersion": "fra-t1-l1-2026-11-28",
+    "positionPrecision": "area-only",
+    "sources": [
+      {
+        "id": "fra-special-needs",
+        "title": "Special Needs",
+        "publisher": "Fraport AG",
+        "url": "https://www.frankfurt-airport.com/en/travel-planning/special-needs.html",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": "2026-08-24"
+      },
+      {
+        "id": "fra-map-t1-poi",
+        "title": "Airport map, Terminal 1 - place directory and per-place panels",
+        "publisher": "Fraport AG (map by infsoft)",
+        "url": "https://map.frankfurt-airport.com/?v=map&a=t1",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": null
+      }
+    ],
+    "officialMapUrl": "https://map.frankfurt-airport.com/?poi=200-1016",
+    "dateChecked": "2026-11-28",
+    "informationStatus": "verified",
+    "notes": "Wheelchair-accessible toilet on Level 1, Area C. The terminal has many; this record is one specific location. Where two toilets sit in the same area of the same level, the reference in the name is the map's own facility reference and matches the official deep link."
+  },
+  {
+    "id": "accessible-toilet-t1-c-l2",
+    "name": "Accessible Toilet, Area C",
+    "category": "accessibility",
+    "searchAliases": [
+      "toilet",
+      "accessible toilet",
+      "wheelchair toilet",
+      "wc",
+      "restroom",
+      "barrier free"
+    ],
+    "terminal": "Terminal 1",
+    "floor": "Level 2",
+    "area": "C",
+    "accessArea": "public",
+    "position": null,
+    "floorPlanVersion": "fra-t1-l2-2026-11-28",
+    "positionPrecision": "area-only",
+    "sources": [
+      {
+        "id": "fra-special-needs",
+        "title": "Special Needs",
+        "publisher": "Fraport AG",
+        "url": "https://www.frankfurt-airport.com/en/travel-planning/special-needs.html",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": "2026-08-24"
+      },
+      {
+        "id": "fra-map-t1-poi",
+        "title": "Airport map, Terminal 1 - place directory and per-place panels",
+        "publisher": "Fraport AG (map by infsoft)",
+        "url": "https://map.frankfurt-airport.com/?v=map&a=t1",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": null
+      }
+    ],
+    "officialMapUrl": "https://map.frankfurt-airport.com/?poi=200-2066",
+    "dateChecked": "2026-11-28",
+    "informationStatus": "verified",
+    "notes": "Wheelchair-accessible toilet on Level 2, Area C. The terminal has many; this record is one specific location. Where two toilets sit in the same area of the same level, the reference in the name is the map's own facility reference and matches the official deep link."
+  },
+  {
+    "id": "fracare-assistance-t1-b-l1",
+    "name": "FraCareServices Assistance Service, Area B",
+    "category": "accessibility",
+    "searchAliases": [
+      "wheelchair",
+      "assistance",
+      "barrier free",
+      "accessible",
+      "reduced mobility",
+      "fraCare"
+    ],
+    "terminal": "Terminal 1",
+    "floor": "Level 1",
+    "area": "B",
+    "accessArea": "public",
+    "position": null,
+    "floorPlanVersion": "fra-t1-l1-2026-11-28",
+    "positionPrecision": "area-only",
+    "sources": [
+      {
+        "id": "fra-fracare",
+        "title": "FraCareServices Assistance Service",
+        "publisher": "Fraport AG",
+        "url": "https://www.frankfurt-airport.com/en/locations/r/rufsaeule-fuer-betreuung_55d48900345d2/fracareservices-betreuungsservice.html",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": "2026-11-25"
+      },
+      {
+        "id": "fra-special-needs",
+        "title": "Special Needs",
+        "publisher": "Fraport AG",
+        "url": "https://www.frankfurt-airport.com/en/travel-planning/special-needs.html",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": "2026-08-24"
+      },
+      {
+        "id": "fra-sunflower",
+        "title": "The Sunflower - Visible Symbol for Invisible Needs",
+        "publisher": "Fraport AG",
+        "url": "https://www.frankfurt-airport.com/en/travel-planning/special-needs/sunflower.html",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": "2026-06-11"
+      },
+      {
+        "id": "fra-map-t1-poi",
+        "title": "Airport map, Terminal 1 - place directory and per-place panels",
+        "publisher": "Fraport AG (map by infsoft)",
+        "url": "https://map.frankfurt-airport.com/?v=map&a=t1",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": null
+      }
+    ],
+    "officialMapUrl": "https://map.frankfurt-airport.com/?poi=betreuungsdienst-3",
+    "dateChecked": "2026-11-28",
+    "informationStatus": "verified",
+    "notes": "Assistance desk on Level 1. A desk with the same name sits on Level 2 - check the level before you set off. Request assistance through your airline at least 48 hours before departure; it cannot be booked with the airport directly. After security, zone NON SCHENGEN B."
+  },
+  {
+    "id": "fracare-assistance-t1-b-l2",
+    "name": "FraCareServices Assistance Service, Area B",
+    "category": "accessibility",
+    "searchAliases": [
+      "wheelchair",
+      "assistance",
+      "barrier free",
+      "accessible",
+      "reduced mobility",
+      "fraCare"
+    ],
+    "terminal": "Terminal 1",
+    "floor": "Level 2",
+    "area": "B",
+    "accessArea": "public",
+    "position": null,
+    "floorPlanVersion": "fra-t1-l2-2026-11-28",
+    "positionPrecision": "area-only",
+    "sources": [
+      {
+        "id": "fra-fracare",
+        "title": "FraCareServices Assistance Service",
+        "publisher": "Fraport AG",
+        "url": "https://www.frankfurt-airport.com/en/locations/r/rufsaeule-fuer-betreuung_55d48900345d2/fracareservices-betreuungsservice.html",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": "2026-11-25"
+      },
+      {
+        "id": "fra-special-needs",
+        "title": "Special Needs",
+        "publisher": "Fraport AG",
+        "url": "https://www.frankfurt-airport.com/en/travel-planning/special-needs.html",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": "2026-08-24"
+      },
+      {
+        "id": "fra-sunflower",
+        "title": "The Sunflower - Visible Symbol for Invisible Needs",
+        "publisher": "Fraport AG",
+        "url": "https://www.frankfurt-airport.com/en/travel-planning/special-needs/sunflower.html",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": "2026-06-11"
+      },
+      {
+        "id": "fra-map-t1-poi",
+        "title": "Airport map, Terminal 1 - place directory and per-place panels",
+        "publisher": "Fraport AG (map by infsoft)",
+        "url": "https://map.frankfurt-airport.com/?v=map&a=t1",
+        "dateChecked": "2026-11-28",
+        "sourceUpdated": null
+      }
+    ],
+    "officialMapUrl": "https://map.frankfurt-airport.com/?poi=betreuungsdienst",
+    "dateChecked": "2026-11-28",
+    "informationStatus": "verified",
+    "notes": "Assistance desk on Level 2. A desk with the same name sits on Level 1 - check the level before you set off. Request assistance through your airline at least 48 hours before departure; it cannot be booked with the airport directly."
+  }
+]
