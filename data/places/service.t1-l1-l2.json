@@ -6,8 +6,11 @@
     "searchAliases": [
       "infogate",
       "information",
-      "self service",
-      "info terminal"
+      "information point",
+      "info point",
+      "info terminal",
+      "video call",
+      "video call desk"
     ],
     "terminal": "Terminal 1",
     "floor": "Level 2",
@@ -37,7 +40,7 @@
     "officialMapUrl": "https://map.frankfurt-airport.com/?poi=infogate-c012",
     "dateChecked": "2026-11-28",
     "informationStatus": "verified",
-    "notes": "Self-service information terminal on Level 2, public area. Several InfoGates exist; the floor above tells them apart."
+    "notes": "Video-call information point on Level 2, public area. Staff answer by video call from a central location, so nobody is physically at the screen. Several InfoGates exist; the floor above tells them apart."
   },
   {
     "id": "infogate-t1-b-l1",
@@ -46,8 +49,11 @@
     "searchAliases": [
       "infogate",
       "information",
-      "self service",
-      "info terminal"
+      "information point",
+      "info point",
+      "info terminal",
+      "video call",
+      "video call desk"
     ],
     "terminal": "Terminal 1",
     "floor": "Level 1",
@@ -77,7 +83,7 @@
     "officialMapUrl": "https://map.frankfurt-airport.com/?poi=infogate-c006",
     "dateChecked": "2026-11-28",
     "informationStatus": "verified",
-    "notes": "Self-service information terminal on Level 1, public area. Several InfoGates exist; the floor above tells them apart."
+    "notes": "Video-call information point on Level 1, public area. Staff answer by video call from a central location, so nobody is physically at the screen. Several InfoGates exist; the floor above tells them apart."
   },
   {
     "id": "infogate-t1-b-l2",
@@ -86,8 +92,11 @@
     "searchAliases": [
       "infogate",
       "information",
-      "self service",
-      "info terminal"
+      "information point",
+      "info point",
+      "info terminal",
+      "video call",
+      "video call desk"
     ],
     "terminal": "Terminal 1",
     "floor": "Level 2",
@@ -117,7 +126,7 @@
     "officialMapUrl": "https://map.frankfurt-airport.com/?poi=infogate-c008",
     "dateChecked": "2026-11-28",
     "informationStatus": "verified",
-    "notes": "Self-service information terminal on Level 2, public area. Several InfoGates exist; the floor above tells them apart."
+    "notes": "Video-call information point on Level 2, public area. Staff answer by video call from a central location, so nobody is physically at the screen. Several InfoGates exist; the floor above tells them apart."
   },
   {
     "id": "infogate-t1-c-l2",
@@ -126,8 +135,11 @@
     "searchAliases": [
       "infogate",
       "information",
-      "self service",
-      "info terminal"
+      "information point",
+      "info point",
+      "info terminal",
+      "video call",
+      "video call desk"
     ],
     "terminal": "Terminal 1",
     "floor": "Level 2",
@@ -157,7 +169,7 @@
     "officialMapUrl": "https://map.frankfurt-airport.com/?poi=infogate-c007",
     "dateChecked": "2026-11-28",
     "informationStatus": "verified",
-    "notes": "Self-service information terminal on Level 2, public area. Several InfoGates exist; the floor above tells them apart."
+    "notes": "Video-call information point on Level 2, public area. Staff answer by video call from a central location, so nobody is physically at the screen. Several InfoGates exist; the floor above tells them apart."
   },
   {
     "id": "meeting-point-t1-b-l1",

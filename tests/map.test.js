@@ -381,3 +381,10 @@ test('the row-level official link is a full-size touch target', () => {
   assert.match(mapCss, /\.map-result-item\s*\{[^}]*flex:\s*0 0 auto/s,
     'result rows must not shrink inside the flex column, or they collapse');
 });
+
+test('the fixtures tag stays hidden for the passenger directory', () => {
+  // `display: inline-block` on the tag beat the `hidden` attribute, so the false
+  // label "Development fixtures" rendered above the 62 real records.
+  assert.match(mapCss, /\.map-fixtures-tag\[hidden\]\s*\{\s*display:\s*none;?\s*\}/,
+    'the tag needs an explicit [hidden] rule, or display wins over the attribute');
+});

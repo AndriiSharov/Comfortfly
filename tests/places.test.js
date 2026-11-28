@@ -314,3 +314,28 @@ test('a place whose own source contradicts itself is not marked verified', () =>
   assert.match(medical.statusDetail, /Frankfurt Airport Center/, 'the conflict must be explained, not just flagged');
 });
 
+test('an InfoGate is described as a video-call point, not a desk or a kiosk', () => {
+  // Its own official panel says staff "are connected digitally from a central
+  // location". Calling it self-service was wrong, and calling it an
+  // "information desk" would send a passenger looking for a member of staff
+  // standing there. The notes are the only place the record says what it is.
+  const infogates = rows.filter((r) => /^infogate-/.test(r.id));
+  assert.equal(infogates.length, 4, 'the four InfoGates are the ones with a verified panel');
+  for (const gate of infogates) {
+    assert.match(gate.notes, /video call/i, `${gate.id} must say how it actually works`);
+    assert.doesNotMatch(gate.notes, /self-service/i, `${gate.id} must not claim self-service`);
+    assert.ok(!(gate.searchAliases || []).includes('information desk'),
+      `${gate.id} must not answer to "information desk": that is the service point`);
+  }
+});
+
+test('"information desk" resolves to the one physically staffed desk', () => {
+  const matches = rows.filter((r) => (r.searchAliases || []).includes('information desk'));
+  assert.equal(matches.length, 1, 'exactly one record may claim the "information desk" phrasing');
+  assert.equal(matches[0].id, 'service-point-t1-b-l2');
+  // Fraport's page for it: "Personal advice on site - the friendly,
+  // multilingual service staff will be happy to help you."
+  assert.match(matches[0].sources.map((s) => s.url).join(' '), /informationsschalter/);
+});
+
+
