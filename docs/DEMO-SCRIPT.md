@@ -17,6 +17,13 @@ node server.js
 
 Open `http://localhost:4173`.
 
+**Restart the server before you demo.** The server keeps its list of servable files
+in memory, so a server process left running from an earlier commit will 404 any file
+that has since been added - and if that file is imported by `app.js`, the page loads
+with dead buttons and an empty board. That is exactly the failure this round fixed
+and guarded. Check the terminal: the server prints a warning naming any route it
+cannot serve. If you see one, restart it.
+
 Have these two pages open in other tabs so you can prove the citations are real
 rather than decorative:
 
@@ -261,6 +268,7 @@ invent a user.
 | Symptom | Response |
 | --- | --- |
 | Port 4173 busy | `$env:PORT=4174; node server.js` |
+| **Page loads but nothing responds and the board is empty** | Classic stale server. Stop it and `node server.js` again. Check the console: a `404` for a `.js` file confirms it. The app now degrades instead of dying, but restarting is the real fix. |
 | Page loads but no answers | The API failed; reload. This is the designed decline path, not a crash. |
 | Fonts or layout look wrong | Browser zoom; check `http://localhost:4173` not a `file://` path |
 | A citation 404s | Say so and show the evidence ledger instead - do not improvise a claim |

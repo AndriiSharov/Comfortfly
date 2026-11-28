@@ -1,5 +1,13 @@
 import { matchQuestion, suggestions } from '/matcher.js';
-import { initProfile, openProfile, closeProfile } from '/profile.js';
+
+// Profile is an optional extra, so it is loaded with a dynamic import rather
+// than a static one. A static import is all-or-nothing: if /profile.js 404s,
+// the browser never executes this module at all, and the departure board and
+// every button die with it. The field app can run without Profile; it cannot
+// run without this file, so a missing Profile degrades instead of blanking
+// the page.
+const profileModule = await import('/profile.js').catch(() => null);
+const { initProfile, openProfile, closeProfile } = profileModule ?? {};
 
 const state = { cards: new Map(), intents: null, flights: null, activeFixture: null };
 
@@ -323,6 +331,23 @@ function renderDecline(ctx, payload) {
   focusResult(ctx.result);
 }
 
+/**
+ * The board could not get data. Say so in the board, keep the official link,
+ * and never fill the gap with invented rows.
+ */
+function reportBoardUnavailable(reason) {
+  el('sim-warning').textContent = 'Simulated demo data withheld because the flight source failed.';
+  el('sim-warning').hidden = false;
+  el('fixture-picker').hidden = true;
+  el('board-count').textContent = 'No departures to show: the sample board could not be loaded.';
+  el('board-more').hidden = true;
+  el('flight-detail').replaceChildren(h('p', {
+    class: 'flight-problems',
+    text: `Flight data source failed: ${reason}. No fallback data is invented - use the official board above.`,
+  }));
+  live.textContent = 'The departure board could not load. The official Frankfurt board link still works.';
+}
+
 function showDecline(payload) {
   renderDecline(VIEWS.departures, payload);
 }
@@ -491,13 +516,20 @@ async function showFlightPanel() {
   el('official-board').href = OFFICIAL_BOARD_URL;
   el('board-source-link').href = OFFICIAL_BOARD_URL;
   if (!state.flights) {
-    const response = await fetch('/api/flights?mode=simulated');
+    let response;
+    try {
+      response = await fetch('/api/flights?mode=simulated');
+    } catch (error) {
+      // A dead server or a blocked request throws instead of returning a
+      // status. That used to escape as an unhandled rejection: the board kept
+      // its header with zero rows and no row ever explained why.
+      reportBoardUnavailable(`the request could not be made (${error.message})`);
+      return;
+    }
     if (!response.ok) {
       const detail = await response.json().catch(() => ({}));
       const reason = String(detail.message ?? `HTTP ${response.status}`).replace(/\.$/, '');
-      el('sim-warning').textContent = 'Simulated demo data withheld because the flight source failed.';
-      el('fixture-picker').hidden = true;
-      el('flight-detail').replaceChildren(h('p', { class: 'flight-problems', text: `Flight data source failed: ${reason}. No fallback data is invented - use the official board.` }));
+      reportBoardUnavailable(reason);
       return;
     }
     state.flights = await response.json();
@@ -807,7 +839,7 @@ function restoreShellView(viewId) {
   previousView = target;
 }
 
-initProfile({
+initProfile?.({
   button: profileButton,
   panel: profilePanel,
   onClose: (viewId) => {
@@ -820,16 +852,22 @@ function openProfileView() {
   const view = TAB_IDS.includes(activeView) ? activeView : previousView;
   profileOpen = true;
   for (const tabId of TAB_IDS) el(`view-${tabId}`).hidden = true;
-  openProfile(view);
+  openProfile?.(view);
 }
 
 function closeProfileView({ restoreFocus = true } = {}) {
   if (!profileOpen) return;
   // closeProfile() restores the tab through onClose, then focuses the button.
-  closeProfile({ restoreFocus });
+  closeProfile?.({ restoreFocus });
 }
 
 profileButton.addEventListener('click', () => {
+  // If the Profile module is missing the button is inert, so it says why
+  // instead of looking broken.
+  if (!profileModule) {
+    live.textContent = 'Profile is unavailable because /profile.js did not load. The rest of the app still works.';
+    return;
+  }
   if (profileOpen) closeProfileView({ restoreFocus: true });
   else openProfileView();
 });
@@ -861,6 +899,9 @@ async function boot() {
     fetch('/api/answers'),
     fetch('/api/intents'),
   ]);
+  if (!cardsResponse.ok || !intentsResponse.ok) {
+    throw new Error(`content request failed (${cardsResponse.status} / ${intentsResponse.status})`);
+  }
   const cards = await cardsResponse.json();
   state.intents = await intentsResponse.json();
   for (const card of cards.cards) state.cards.set(card.id, card);
@@ -895,8 +936,13 @@ async function boot() {
 }
 
 boot().catch((error) => {
+  // The answer region and the topic line are the two places that otherwise
+  // sit on a placeholder forever. Replace both with the reason.
+  const topics = el('topic-count');
+  if (topics) topics.textContent = 'Sourced topics could not be loaded from the server.';
   showDecline({
     title: 'The prototype could not load its verified content',
     body: `Loading failed: ${error.message}. No answer is invented when content is missing.`,
   });
+  live.textContent = 'The prototype could not load its verified content.';
 });

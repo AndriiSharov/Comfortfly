@@ -22,7 +22,7 @@ install, no account, and no API key.
 ```bash
 node --version     # expect v20.11.0 or newer
 npm start          # -> http://localhost:4173
-npm test           # 51 tests
+npm test           # 126 tests
 ```
 
 **Windows note:** `npm` may fail under the default PowerShell execution policy
@@ -35,6 +35,13 @@ node --test "tests/*.test.js"
 ```
 
 The server takes `PORT` from the environment, defaulting to `4173`.
+
+**If the page loads but nothing responds, restart the server.** `server.js` keeps
+its list of servable files in memory, so a server process started before you pulled
+a commit that added a file keeps serving the old list. The new file 404s, and if the
+missing file was imported by `app.js`, the whole page goes dead — no buttons, empty
+board. The server now audits its own routes at startup and prints a warning naming
+the missing route; restarting is always the fix. `tests/startup.test.js` guards this.
 
 ---
 
@@ -256,7 +263,7 @@ Full claim-by-claim record: **[docs/EVIDENCE-LEDGER.md](docs/EVIDENCE-LEDGER.md)
 
 ### Automated - `npm test`
 
-**51 passed, 0 failed, 0 skipped, 0 todo** (last run 2026-11-28, Node v26.13.1).
+**126 passed, 0 failed, 0 skipped, 0 todo** (last run 2026-11-28, Node v26.13.1).
 
 | Suite | Covers |
 | --- | --- |
@@ -264,6 +271,49 @@ Full claim-by-claim record: **[docs/EVIDENCE-LEDGER.md](docs/EVIDENCE-LEDGER.md)
 | `tests/matcher.test.js` | Pharmacy; flight status incl. `LH 400`; a bare flight number (`LH400`); a bare flight number not displacing a topical match; gate/boarding questions not mistaken for cancellation; cancellation; delay vs cancellation; accessibility incl. "walking frame"; medical wording reaching first aid while symptoms/dosage stay declined; unsupported declines; a genuine tie; unmatched; empty input; determinism; suggestion quality |
 | `tests/server.test.js` | Real server on port 4399: shell and content served; simulated payload labelled; `?mode=live` returns 502 with no fabricated flights; 405 / 404; fixture stale, missing and conflict semantics; unknown mode rejected loudly |
 | `tests/redesign.test.js` | Redesign integrity and brief compliance. Group A holds on any branch: every browser file is in the static allowlist; the two asserted shell strings survive; answer wording has one source of truth; answer text is inserted as text not HTML; no card can render without `data-status`. Group B binds the brief: no gradients; elevation only on overlays; one radius token, two weights; tabular figures and a capped measure; dark mode and reduced motion; the profile control states its real scope; the launcher is labelled and not a pill; the disclosure is present and un-collapsed; **the profile panel is focusable before it is focused (R-1 regression)**; the popover does not trap focus and restores it; the sources toggle is a labelled, state-bearing button; 44px touch targets; the chat and the page share one answer path |
+| `tests/startup.test.js` | The release-blocker regression (R-3) and the hidden-attribute defect (R-4): `app.js` must not import `/profile.js` statically; every optional module call must be guarded; the Profile button must explain a missing module; the startup route audit must catch an unserved shell reference and a missing file, ignore external and fragment links, and be wired into `listen()` with a warning that names the cause and the remedy; the failed-board path must exist, refuse to invent rows, keep the official link and hide the picker and Show-more; the flights fetch must sit inside a `try`; a `<noscript>` route to the official board must exist; and `[hidden]` must outrank component `display` rules |
+
+### The demo regression that 111 passing tests missed (R-3, R-4)
+
+The reported symptom was "no buttons respond and the departure board is empty". Both
+halves had one cause, and the suite was green throughout.
+
+**Root cause.** `server.js` keeps its servable-file list in a module constant. A
+server process started *before* the commit that added `src/profile.js` keeps the old
+list in memory, so `/profile.js` returns **404**. `app.js` imported that module
+*statically*. An ES module with a failed static import never executes at all, so
+**no handler was ever attached and the board fetch never ran** — exactly the two
+reported symptoms, from one 404.
+
+**Why the tests did not see it.** Three suites read `server.js` as *text*, and one
+spawns a brand-new server from the same checkout. A fresh process always has the
+current list. **Nothing observed a long-running process whose list had gone stale**,
+which is the only condition that reproduces the bug. The gap was in the shape of the
+tests, not in their number.
+
+**Fixed.** `app.js` now loads the profile module dynamically and degrades honestly if
+it is missing; the board has one explicit failure path that keeps the official
+Frankfurt link and refuses to invent rows; `server.js` audits its own routes at
+startup and warns naming the missing route and the remedy; `index.html` carries a
+`<noscript>` route to the official board. `src/routeCheck.js` holds the audit and is
+deliberately **not** in the static allowlist, since it is server-side only.
+
+**Second defect (R-4), found by driving the forced-outage path.** When the flight
+source failed, the script set `hidden` on the example picker, but
+`.fixture-picker { display: flex }` outranks the browser default for `[hidden]`, so
+an empty picker stayed on screen. A global `[hidden] { display: none !important }`
+rule fixes it. This one is a **regression, not a new bug**: the same rule was present
+in the first prototype (`689f0bf`) and was dropped in the visual rebuild
+(`8ecbaa5`), which kept only a `.chat-panel[hidden]` special case. It was invisible
+to any test that reads attributes, and invisible in normal operation because the
+picker is legitimately shown then.
+
+**Verification.** The four new startup tests that guard the failure path fail on the
+pre-fix commit and pass after it; I confirmed that by running them against an
+unmodified copy. The stale-server reproduction was an actual browser session: first
+console error `404 (Not Found)`, first failed request `GET /profile.js` → 404, board
+at 0 rows, and five dispatched clicks producing zero state change. After the fix the
+same stale server renders 12 of 40 rows and every control responds.
 
 ### Redesign review, and what it changed
 
@@ -322,6 +372,31 @@ Each row is an action taken against the running app.
 | 21 | 1280 px viewport | Usable two-column layout | Two-column grid, no overflow | **Pass** |
 | 22 | Re-request all 16 cited source URLs | Every URL resolves | 16/16 returned HTTP 200 | **Pass** |
 
+### Round 7 - the reported release blocker, in a real browser
+
+Run against the integrated commit, with the server started from a clean checkout.
+
+| # | Action | Expected | Actual | Result |
+| --- | --- | --- | --- | --- |
+| 23 | Serve the current `src/` behind a **stale** `server.js` allowlist (the reported condition) | Reproduce it before changing code | `/profile.js` 404; first console error `404 (Not Found)`; first failed request `GET /profile.js`; board 0 rows; 5 dispatched clicks changed no state | **Reproduced** |
+| 24 | Same stale server, after the fix | Board and controls work anyway | 12 of 40 rows, 11 sourced topics, 6 example chips, tabs/chat/search all live, no page errors | **Pass** |
+| 25 | Restart with a correct allowlist; switch Departures -> Services -> Help -> Departures | Each tab swaps the view and marks itself selected | `aria-selected` true in turn; previous panel hidden | **Pass** |
+| 26 | Open Profile, then Back | Panel focused on open; Back returns focus to the Profile button; Departures restored | `activeElement` `profile-panel` -> `profile-button`; departures visible | **Pass** |
+| 27 | Open Ask AI, ask the pharmacy question, expand sources | Same card as the page; sources one click away with dates | `data-status="verified"`; 4 links with "Checked 2026-11-28 / Publisher update 2026-10-23"; verify route present | **Pass** |
+| 28 | Escape from the chat | Closes, focus returns to the launcher | focus `chat-launcher`, `aria-expanded="false"`, panel hidden | **Pass** |
+| 29 | Search `EK 46` (row 24, beyond the first 12) | Exactly one row, found beyond the cap | 1 row: `22:06 EK 46 ... B41 On time` | **Pass** |
+| 30 | Clear search, then Show more departures | Back to 12; then all 40 | "Showing 12 of 40 departures." -> 40 rows, "Showing all 40 departures." | **Pass** |
+| 31 | Intercept `/api/flights` with 502, then reload | Useful error, official link kept, nothing invented, picker hidden | "Flight data source failed: ... No fallback data is invented - use the official board above."; 2 visible official links; 0 rows; picker and Show-more hidden | **Pass after R-4 fix** |
+| 32 | Intercept `/api/flights` with a network abort, then reload | Same honest failure, tabs still work | Same message path; Services tab still switches | **Pass** |
+| 33 | Repeat rows 25-30 at 375 px and 320 px | Same behaviour, no horizontal overflow | Identical results at both widths; `scrollWidth == clientWidth` throughout; chat opens at 70% of viewport height with 200 px clear above | **Pass** |
+
+Rows 23 and 24 are the pair that matters most: the same server, the same `src/`, one
+commit apart, and the only difference is the code under test.
+
+To be precise about one measurement: at 375 px the chat panel was 344 px wide, and at
+320 px it was 289 px. It is 70% of viewport **height**, which is what was asked for -
+it is not 70% of the width.
+
 ### Defects found by testing, and fixed
 
 Testing the running app - not reading the code - surfaced these. All are fixed and
@@ -373,6 +448,8 @@ the affected checks were re-run.
 | Live flight data | No feed exists to test against. |
 | A real Fraport outage | Tested with a controlled HTTP 502 route intercept, which is labelled as simulated rather than presented as a live failure. |
 | Browsers other than the bundled Chromium | Not exercised. |
+| Visual approval of the interface | This environment returns no image data from PNG files, so the screenshots in `docs/visual-review-shots/` and `docs/departures-shots/` were produced but not viewed by any agent. Layout and colour claims rest on computed-style measurements, not on looking at the rendered page. **Visual approval is pending a human.** |
+| 200% zoom, real devices, slow networks | Not exercised. |
 
 ---
 

@@ -768,3 +768,78 @@ reference clock, the clock not advancing across refreshes in one session, row co
 in 30-50, sort order across local midnight for a winter and a summer clock, exactly
 one stale row, and `delay`/`unknown`/unassigned-gate states reachable. Agent 1 has
 already added these to `tests/server.test.js`; extend rather than duplicate.
+
+## H-014 - Round 7: the reported release blocker (Agent 1, for the record)
+
+The user reported: *no buttons respond and the departure board is empty*, to be
+treated as a blocker despite 111 passing tests. It was real.
+
+### What was reproduced, before any code changed
+
+Against a server whose allowlist predates `src/profile.js`:
+
+- **First console error:** `Failed to load resource: the server responded with a status of 404 (Not Found)`
+- **First failed request:** `GET /profile.js` -> `404`
+- Board: 0 rows. Topic count stuck on "Loading sourced topics...".
+- Five dispatched clicks (`#tab-services`, `#tab-help`, `#profile-button`,
+  `#chat-launcher`, `#ask-submit`) produced **zero state change**. One of them even
+  navigated to `?question=`, which is what a form does with no handler at all.
+
+### Root cause
+
+`server.js` holds its servable-file list in a module constant. A server started
+before the commit that added `src/profile.js` keeps the old list, so `/profile.js`
+404s. `app.js` imported that module with a **static** `import`. A failed static
+import means the whole entry module never executes, so no handler was attached and
+the board fetch never ran. Both symptoms, one 404.
+
+### Why the suite was green
+
+`tests/profile.test.js`, `tests/redesign.test.js` and `tests/visual.test.js` parse
+`server.js` **as text**. `tests/server.test.js` **spawns a fresh server**. A fresh
+process always has the current list. Nothing exercised a long-running process with a
+stale one - the only condition that reproduces this.
+
+### Fixed
+
+| Change | File |
+| --- | --- |
+| Dynamic import with `.catch(() => null)`; all optional calls guarded | `src/app.js` |
+| Profile button says the module did not load instead of doing nothing | `src/app.js` |
+| `reportBoardUnavailable()`: one honest board-failure path, keeps the official link, invents nothing | `src/app.js` |
+| Flights fetch inside `try/catch`; boot throws on a non-ok content request | `src/app.js` |
+| `auditShell()` / `formatProblems()`; audited at `listen()` with `console.warn` | `src/routeCheck.js` (new), `server.js` |
+| `<noscript>` route to the official Frankfurt board | `src/index.html` |
+| `[hidden] { display: none !important }` (R-4 regression from the visual rebuild) | `src/styles.css` |
+| 15 regression tests | `tests/startup.test.js` (new) |
+
+### Second defect, found by driving the failure path (R-4)
+
+With `/api/flights` forced to 502, the script hid the example picker via the `hidden`
+attribute, but `.fixture-picker { display: flex }` outranks the UA `[hidden]` rule, so
+an empty picker stayed on screen next to the error. This is a **regression**: the
+correct global rule existed in `689f0bf` and was dropped in `8ecbaa5`, which kept only
+a `.chat-panel[hidden]` special case.
+
+### Checks actually run
+
+- 126 tests, **126 pass, 0 fail, 0 skip, 0 todo**.
+- The two new `[hidden]` tests fail on an unmodified copy of `src/` and pass with the
+  fix. Likewise 7 of the original 12 startup tests fail on `b06206c`.
+- Real browser, desktop 1280x900 and mobile 375/320: tabs, Profile open -> focus ->
+  Back -> focus restored, chat open -> composer focus -> answer -> sources ->
+  Escape, search `EK 46` -> 1 row, clear -> 12 of 40, Show more -> 40 rows. No page
+  errors, no horizontal overflow at any width.
+- Forced 502 and forced network abort on `/api/flights`: explicit message, 2 visible
+  official links, 0 rows, picker and Show-more hidden, tabs still work.
+- `GET /routeCheck.js` returns 404 by design - it is server-side only and is
+  deliberately absent from the allowlist.
+
+### Not verified
+
+- **Visual approval.** No agent can view images in this environment. Screenshots
+  exist; nobody has looked at them. Pending a human.
+- Screen readers, real devices, 200% zoom, browsers other than bundled Chromium.
+- Which commit the user actually demoed. `b06206c` matches "111 passing tests"
+  exactly and the stale-server mechanism explains the symptom on it, but that is an
+  inference.

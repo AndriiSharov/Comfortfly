@@ -1,89 +1,82 @@
 # Agent 1 status
 
-Owner: Agent 1 (coordinator, design lead, integration, documentation, final testing).
-Updated: 2026-11-28.
+Owner: Agent 1. Updated: 2026-11-28 (round 7).
 
 ## Current stage
 
-Round 5 - Frankfurt departures integration. Agent 1's data layer is complete,
-committed and pushed on `codex/frankfurt-integration`; the UI and profile branches
-are the remaining work.
+Release blocker **reproduced, root-caused and fixed** on `codex/regression-fix`
+(off `b06206c`). The release itself is **still pending a human**, for one reason only:
+no agent in this environment can view an image, so visual approval is unowned.
 
-Base is `89e6c1b`. Agents 2 and 3 branch from it in parallel; the split is in
-`docs/HANDOFF-DEPARTURES.md`, the data contract in `docs/FLIGHT-DATA.md`, and the
-coordinator record is H-013 in `HANDOFFS.md`.
+## The report was correct and the tests were not evidence against it
 
-The previous phase is complete: visual rebuild integrated on `main` at `d7bc017`,
-full suite 51/51 at that point.
+The user said no buttons respond and the departure board is empty, and to treat it as
+a blocker despite 111 passing tests. Both halves were one bug.
 
-## This iteration - demo departures migration
+**Root cause.** `server.js` keeps its servable-file list in a module constant. A
+server started before `src/profile.js` was added keeps the old list, so
+`GET /profile.js` returns 404. `app.js` imported it **statically**, and a failed
+static import means the whole entry module never executes. No handlers attached, and
+the board fetch never ran - which is precisely the two reported symptoms.
 
-Five things the user asked for, and how each was settled:
+**Why the suite could not see it.** Three suites read `server.js` as text;
+`tests/server.test.js` spawns a *fresh* server. A fresh process always has the
+current list. Nothing exercised a long-lived process with a stale one. The tests were
+not weak, they were pointed at the wrong thing - a process-lifetime bug tested only by
+fresh processes.
 
-1. **Minute offsets from one stable demo clock.** Demo rows no longer store
-   wall-clock instants. `DEMO_CLOCK` is captured once at module import - once per
-   server session - so times and ages are identical across refreshes. This was not
-   cosmetic: with absolute timestamps every row eventually crossed the 120-minute
-   freshness limit and the whole board read "stale" (S-1), which also made the one
-   deliberately stale example meaningless.
-2. **Frankfurt local display.** Times render through `Intl` in `Europe/Berlin`, and
-   `scheduledDeparture` is an ISO string carrying the **real Berlin offset** - so
-   the payload is correct in CET and CEST, not just in the server's own timezone.
-3. **30-50 sample departures, sorted.** 41 hand-written rows, 40 rendered after
-   codeshare collapsing, spanning about six and a half hours. All existing fixture
-   ids preserved.
-4. **Special cases retained, ordinary rows no longer stale.** `FX-STALE` is the only
-   stale row. `FX-CANCELLED` is deliberately *not* stale - a cancellation is news,
-   and a staleness warning would bury it. Two `delayed` rows now exist so the amber
-   state is actually reachable, plus an unassigned gate, a conflicting gate and an
-   unpublished status.
-5. **Official link kept, demo kept separate from provider data.** The Fraport board
-   remains a verification link only. This change does not count as a live feed
-   integration.
+## What I changed
 
-## Two defects I found by executing the code, not by reading it
+- `src/app.js` - dynamic import of the profile module with `.catch(() => null)` and
+  guarded calls; a single `reportBoardUnavailable()` path that keeps the official
+  Frankfurt link and invents nothing; the flights fetch inside `try/catch`; boot fails
+  loudly on a non-ok content response instead of parsing a 404 body.
+- `server.js` + **`src/routeCheck.js`** (new) - startup audit of the shell's
+  same-origin references against the allowlist, warning that names the route and the
+  remedy. Deliberately not served to the browser.
+- `src/index.html` - `<noscript>` route to the official board; profile script on its
+  own line so a failure there cannot take `app.js` with it.
+- `src/styles.css` - `[hidden] { display: none !important }`, restoring a rule that
+  existed in `689f0bf` and was lost in `8ecbaa5`.
+- **`tests/startup.test.js`** (new, 15 tests) - the guard.
 
-- **Sort wrapped at local midnight.** `localSortKey()` returned "minutes since local
-  midnight", so a board whose tail crossed midnight threw those rows to the top.
-  Found by materialising the same fixtures against a **summer** reference clock.
-  Fixed to sort by instant; covered by a test that checks winter, summer and a
-  late-evening clock.
-- **`+00:00` fallback.** `toBerlinIso()` depends on a `GMT±HH:MM` match from
-  `Intl`'s `longOffset`. If that match ever failed it fell back silently to
-  `+00:00`, which would shift every displayed time by an hour or two. It does
-  match - now asserted for both CET and CEST rather than assumed.
+## Second defect found by driving the failure, not by reading the code (R-4)
 
-I also fixed my own regression: routing the picker off `flights` turned the
-5-item "Example flights" select into a 41-item one, defeating its purpose.
-
-## Visible-defect fix in the flight panel
-
-The panel said "All fields present in this simulated record" for a cancelled flight
-whose gate and boarding are legitimately absent. It now derives completeness from
-the record and names what is missing, so it cannot claim completeness it does not
-have.
-
-## Handed to Agent 2
-
-The board is ~9 screens tall at 375px with no cap and no filter. Agent 2 adds a
-capped default render with "Show all departures", and a filter over flight /
-destination / airline that searches every row, announcing the count in
-`#live-region`. Data contract and row count handed over; the controls are Agent 2's
-files.
+With `/api/flights` forced to 502, the script correctly set `hidden` on the example
+picker, but `.fixture-picker { display: flex }` outranks the UA `[hidden]` rule, so an
+empty picker stayed on screen beside the error message. This is a **regression** from
+the visual rebuild, not a new bug, and no attribute-reading test could catch it.
 
 ## Test state
 
-**89 tests: 85 pass, 4 fail, 0 skipped, 0 todo.** The 4 failures are `V8`
-back-focus, two `V12` overflow checks and the reduced-motion no-op - all Agent 2's
-UI work, all already failing at `89e6c1b` before this branch. I added 6 executing
-tests for the demo contract (fixed clock, session stability, Berlin offset, sort
-across midnight, one-stale-row, row-count bounds).
+**126 tests: 126 pass, 0 fail, 0 skip, 0 todo** (was 111/111 while the demo was dead).
+
+Proof the new tests are load-bearing, not decorative: 7 of the first 12 startup tests
+fail on `b06206c`, and both `[hidden]` tests fail on an unmodified copy of `src/`.
+I verified both by running them against untouched copies rather than asserting it.
+
+## Browser checks actually performed
+
+Clean checkout, server on 4179, real clicks, desktop 1280x900 and mobile 375/320:
+
+- Departures -> Services -> Help -> Departures: view swaps, `aria-selected` tracks.
+- Profile: opens, focus lands on `#profile-panel`, Back returns focus to
+  `#profile-button`, Departures restored. Escape also closes.
+- Ask AI: opens with focus in the composer, answers from the same card set as the
+  page (`data-status="verified"`), "Show sources" expands to 4 dated official links
+  plus the verify route, Escape returns focus to the launcher.
+- Search `EK 46` (row 24, past the 12-row cap): 1 row, `22:06 ... B41 On time`.
+- Clear -> 12 of 40; Show more -> 40 rows, "Showing all 40 departures."
+- Forced 502 and forced network abort: explicit message naming the cause, 2 visible
+  official links, 0 rows, picker and Show-more hidden, tabs still work.
+- No page errors and no horizontal overflow at any of the three widths.
 
 ## Still unverified
 
-- **Visual approval: pending.** I regenerated desktop and mobile screenshots into
-  `docs/departures-shots/` and still cannot view them - image input is unavailable
-  to me, as Agent 3 also reported.
-- **0 real FRA departures fetched.** No authorised feed, no credential, nothing
-  purchased. Only provider documentation was evaluated.
-- Screen readers, real devices, 200% zoom, real passengers: not tested, not claimed.
+- **Visual approval.** No agent can view the screenshots. A human needs to look.
+- Screen readers, real devices, 200% zoom, browsers other than bundled Chromium.
+- Which commit the user actually demoed. `b06206c` matches "111 passing tests"
+  exactly and the stale-server mechanism explains the symptom on it - but that is an
+  inference I cannot confirm from here.
+
+## Not deployed

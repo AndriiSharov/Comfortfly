@@ -25,6 +25,11 @@
 
 * { box-sizing: border-box; }
 
+/* The hidden attribute must win over a component's own display rule.
+   Without this, .fixture-picker { display: flex } kept a picker that the
+   script had deliberately hidden visible on screen. */
+[hidden] { display: none !important; }
+
 html { scroll-behavior: smooth; }
 
 body {

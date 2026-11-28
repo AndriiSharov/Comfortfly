@@ -173,7 +173,16 @@
     </form>
   </aside>
 
+  <noscript>
+    <p class="board-warning">
+      This prototype needs JavaScript for the departure board and the sourced answers.
+      The official Frankfurt departures board still works without it:
+      <a href="https://www.frankfurt-airport.com/en/flights-and-transfer/departures.html">Official Frankfurt departures</a>.
+    </p>
+  </noscript>
+
   <script type="module" src="/app.js"></script>
-<script type="module" src="/profile.js"></script>
+  <!-- Loaded on its own so a failure here cannot take /app.js with it. -->
+  <script type="module" src="/profile.js"></script>
 </body>
 </html>

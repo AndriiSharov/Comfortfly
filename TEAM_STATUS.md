@@ -4,20 +4,41 @@ Owner: Agent 1. Updated: 2026-11-28.
 
 ## Where the project is
 
-**Stage: round 5 - Frankfurt departures integration. Agent 1 data work done and
-committed; the UI/profile branches are the remaining work.**
+**Stage: round 7 - release blocker found, reproduced and fixed. Release stays
+pending a human.**
 
-The visual rebuild landed on `main` at `d7bc017` (51/51 tests). This round adds the
-flight-data layer: one demo clock, offset-based sample rows, and an explicit,
-documented decision that **no authorised FRA feed is available**. The binding
-contract is **`docs/FLIGHT-DATA.md`**; the parallel work split is
-**`docs/HANDOFF-DEPARTURES.md`**.
+The user reported that in the running demo **no buttons responded and the departure
+board was empty**, to be treated as a blocker despite 111 passing tests. That was
+correct and the tests were not evidence to the contrary: the failure was real, and
+the suite could not have caught it.
 
-## Clean base
+## Root cause
 
-Integration base is **`89e6c1b`** (`codex/visual-review`, the tip that `main` was
-merged from). Agent 1 works on `codex/frankfurt-integration`; Agents 2 and 3 work on
-branches created from the same commit so their work merges without either waiting.
+`server.js` keeps its servable-file list in a module constant. A server process
+started **before** the commit that added `src/profile.js` keeps the old list in
+memory, so `GET /profile.js` returns **404**. `app.js` imported that module
+**statically**. An ES module whose static import fails never executes at all — so no
+event handler was ever attached *and* the board fetch never ran. One 404 caused both
+reported symptoms.
+
+## Why 111 passing tests were green
+
+Three suites read `server.js` as **text**; `tests/server.test.js` **spawns a fresh
+server** from the same checkout. A fresh process always has the current list. Nothing
+observed a long-lived process whose list had gone stale, which is the only condition
+that reproduces the bug. The gap was the *shape* of the tests, not their number.
+
+## Fixed, on `codex/regression-fix` (off `b06206c`)
+
+| Fix | Where |
+| --- | --- |
+| Profile module loaded dynamically with graceful degradation | `src/app.js` |
+| One honest failure path for the board; keeps the official link, invents nothing | `src/app.js` |
+| Flights fetch wrapped so a dead server is survivable | `src/app.js` |
+| Startup route audit, warns naming the missing route and the remedy | `server.js`, `src/routeCheck.js` (new) |
+| `<noscript>` route to the official Frankfurt board | `src/index.html` |
+| `[hidden]` outranks component display rules (R-4 regression) | `src/styles.css` |
+| Regression guard, 15 tests | `tests/startup.test.js` (new) |
 
 ## Snapshot
 
@@ -28,74 +49,51 @@ branches created from the same commit so their work merges without either waitin
 | Answer cards | 11 (7 verified, 3 uncertain, 1 unavailable by design) - unchanged |
 | Sources in inventory | 16, all read on 2026-11-28 |
 | Live flight data | **None. No authorised feed, no credential, nothing purchased.** |
-| Demo flight board | 41 hand-written rows (40 rendered; one codeshare collapses) |
+| Demo flight board | 41 hand-written rows (40 rendered; one codeshare collapses), first 12 by default |
 | Answer mechanism | Deterministic keyword matcher over pre-written cards. **Not a generative model.** |
-| Automated tests | **89 total: 85 pass, 4 fail, 0 skip, 0 todo** on `codex/frankfurt-integration` |
-| The 4 failures | `V8` back-focus, `V12` overflow x2, `V12` reduced motion - all Agent 2's UI work, all pre-existing at `89e6c1b` |
+| Automated tests | **126 total: 126 pass, 0 fail, 0 skip, 0 todo** |
 | Real FRA rows fetched | **0** |
-| Integrated commits | `3d94edd`, `dd41ece`, `028e37d`, `fe2e804`, `bc55ddd`, `eacded3`, `a358326`, `a647939`, `d7bc017` |
-| This iteration | Data layer done; UI and profile branches not yet received |
+| Integrated commit this round | `b06206c` (contains both `d420765` and `ff4118d`) |
+| Fix commit | `codex/regression-fix` on top of `b06206c` |
 
-## Branches for this iteration
+## Branches
 
 | Agent | Branch | Owns |
 | --- | --- | --- |
-| Agent 1 | `codex/frankfurt-integration` | `server.js`, `src/flightSource.js`, `data/**`, `docs/**`, status files |
-| Agent 2 | `codex/departures-ui` | `src/index.html`, `src/styles.css`, `src/app.js` |
-| Agent 3 | `codex/profile-module` | `src/profile.js`, `tests/**`, `docs/VISUAL-REVIEW.md` |
+| Agent 1 | `codex/regression-fix` | `server.js`, `src/routeCheck.js`, `src/app.js` (fix sites only), `src/styles.css` (the `[hidden]` rule), `tests/startup.test.js`, docs |
+| Agent 2 | `codex/departures-ui` (`d420765`) | `src/index.html`, `src/styles.css`, `src/app.js` |
+| Agent 3 | `codex/profile-module` (`ff4118d`), `codex/profile-integration` (`b06206c`) | `src/profile.js`, `tests/**` |
 
-Finished branches that must not be reused: `codex/redesign-*`, `codex/layout-*`,
-`codex/visual-*`.
+`origin/main` is still `d7bc017` (round 4) and does **not** contain the board, the
+three tabs, or `src/profile.js`. The fix must land on top of `b06206c`, not on that
+`main`.
 
-## Why the demo clock matters
+## Operational rule, now written down twice
 
-The earlier demo stored absolute timestamps. As wall-clock time advanced, every row
-crossed the 120-minute freshness limit, so the whole board reported "stale" (defect
-S-1) and the one deliberately stale example stopped being distinguishable. Rows now
-store **minute offsets** from a reference instant captured once per server session,
-so a refresh returns the same times and the same ages, and exactly one row is stale
-on purpose. Offsets apply to demo and schedule data only; a live feed must use the
-real clock and the provider's own timestamps.
-
-## The honesty constraints that still shape this phase
-
-The launcher is labelled "Ask AI" because that is the requested product label, but
-`src/matcher.js` is a keyword scorer with no model, no network call and no
-generation. The disclosure must be readable without scrolling at 320px and must not
-be hidden in a tooltip, a `title`, or a collapsed element.
-
-Making the flight schedule the centrepiece makes the simulated label more important,
-not less. A schedule that reads as live is a worse defect than one that is hard to
-find. Fraport's terms prohibit automated acquisition of their board, so it stays a
-**verification link**, never a data source.
+**Restart the server after changing `server.js` or anything under `src/`.** The
+allowlist lives in memory. `README.md` says it in Quick start, and the server prints a
+warning at startup when its own shell references something it does not serve.
 
 ## Blocker needing the user
 
-None for the data layer. **Visual approval is still pending**: image input is
-unavailable to Agent 1 and Agent 3 reported the same, so screenshots exist
-(`docs/departures-shots/`, `docs/visual-review-shots/`) but nobody on the team can
-assess them.
+**Visual approval.** Image input is unavailable to Agent 1, and Agent 3 reported the
+same. Screenshots exist (`docs/departures-shots/`, `docs/visual-review-shots/`) but no
+agent has looked at them. Every visual claim here is a computed-style or geometry
+measurement. The interface needs a human to look at it.
 
-## What is left
-
-1. Receive `codex/departures-ui` and `codex/profile-module`; inspect branch history.
-2. Merge data/source first, then UI, then profile; re-run the suite so the 4
-   pre-existing failures are fixed by Agent 2 rather than inherited.
-3. Verify the board controls Agent 2 adds (row cap, "show all", filter over all rows).
-4. Update `docs/DEMO-SCRIPT.md`, `README.md`, `docs/PITCH.md`, `HANDOFFS.md`.
-5. Commit, push, verify by `git ls-remote`.
+Also still open: I never confirmed **which commit the user actually demoed**. `b06206c`
+is the best candidate - it matches "111 passing tests" exactly, and the stale-server
+mechanism explains the symptom on that commit without requiring any code defect in it.
+That is an inference, not a fact.
 
 ## Honest limitations
 
 - No live flight data, no authorised access. The board is demo data and labelled so.
-- **0 real FRA departures were fetched.** Provider evaluation only; see
-  `docs/FLIGHT-DATA.md` §6 for what is verified and what is not.
+- **0 real FRA departures were fetched.** See `docs/FLIGHT-DATA.md` §6.
 - Three of eleven cards rest on an archived Fraport page (F-003).
 - No real passenger testing has taken place and none is claimed.
-- **No agent has assessed the interface as an image.** Every visual claim in this
-  project is a computed-style, geometry or ASCII-raster measurement.
-- The board is ~9 screens tall at 375px with no row cap or filter yet; that is
-  Agent 2's remaining work, not a defect in the data layer.
+- No screen-reader session, no real device, no 200% zoom, no second browser.
+- **No agent has assessed the interface as an image.**
 - The matcher is keyword-based and can be beaten by unusual phrasing, which is why
   declines are a feature.
 - Nothing is deployed. The application runs locally only.
