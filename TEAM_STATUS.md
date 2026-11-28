@@ -78,7 +78,7 @@ and clicking, not by reading test output. `HANDOFFS.md` round 13 records each ca
 | Live flight data | **None. No authorised feed, no credential, nothing purchased.** |
 | Demo flight board | 41 hand-written rows (40 rendered; one codeshare collapses), first 12 by default |
 | Answer mechanism | Deterministic keyword matcher over pre-written cards. **Not a generative model.** |
-| Automated tests | **220 total: 220 pass, 0 fail, 0 skip, 0 todo** |
+| Automated tests | **222 total: 222 pass, 0 fail, 0 skip, 0 todo** |
 | Real FRA rows fetched | **0** |
 | Map scope | Terminal 1, Levels 1 and 2. Terminal 2 has no floor plan on the official map. |
 | Map places | **62 records** (`data/places/`), 14 on Level 1 and 48 on Level 2 |

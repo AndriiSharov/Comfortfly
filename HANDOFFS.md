@@ -1259,7 +1259,7 @@ which the module already returns as `state.root` on success and `null` on failur
 
 ### Tests
 
-`node --test "tests/*.test.js"` -> **220 pass, 0 fail** (was 187).
+`node --test "tests/*.test.js"` -> **222 pass, 0 fail** (was 187).
 
 - `tests/map.test.js` (Agent 2's, 343 lines) changed in two places: the handoff
   placeholder that asserted *"server.js has no map route yet"* is now inverted, since

@@ -363,6 +363,31 @@ Defect 4 is the empty-board regression's family again: a duplicate id made
 gained a guard that the shell never passes `fixtures: true`, so the module's `dev-`
 schematics cannot reach a passenger.
 
+### Defect 6, found after the mount was already committed
+
+Clicking the map at 375 px exposed one more, and it is the sharpest example of
+the pattern: `renderResults()` put an `<a>` **inside** each
+`<button class="map-result-btn">`. Invalid markup, three real consequences:
+
+- the button's accessible name absorbed the link text, so all 62 rows announced
+  as "... no pin - use the official link, Official map" — one control claiming
+  two actions;
+- **124 focus stops for 62 results**, because each row contributed two;
+- the click handler carried an `event.target.closest('a')` escape hatch, which is
+  a workaround for markup that should not exist.
+
+The link is now a **sibling** of the button, in a `.map-result-item` wrapper,
+with an explicit `aria-label` so 62 "Official map" links are distinguishable
+when read as a list. Two follow-on defects appeared while fixing it, both found
+by measuring rather than reading: `.map-results` is a flex column, so the new
+wrapper stretched and its contents measured **3.2 px** tall while the button
+escaped its own box (`flex: 0 0 auto`); and the link became an independent
+control, so it owed the 44 px minimum and was **22.4 px** (now 44 px). All 129
+map controls meet the target.
+
+Two new assertions guard it: the result button contains no link, and the row
+link is 44 px with non-shrinking rows. **222 tests pass.**
+
 ## What I still cannot verify
 
 I cannot see images. Any visual approval of the map design has to come from a human.
