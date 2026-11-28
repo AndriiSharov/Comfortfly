@@ -84,5 +84,9 @@
     "url": "https://www.frankfurt-airport.com/en/at-the-airport/orientation/airport-map.html",
     "note": "Use the official map to walk the last few hundred metres; terminal areas are not signposted the same way throughout."
   },
+  "placeIds": [
+    "metropolitan-pharmacy-t1-b-l2",
+    "service-point-t1-b-l2"
+  ],
   "dataMode": "static-official"
 }

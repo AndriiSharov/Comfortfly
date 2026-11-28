@@ -4,14 +4,19 @@ Owner: Agent 1. Updated: 2026-11-28.
 
 ## Where the project is
 
-**Stage: round 11 - the map directory is in, the coordinates are out on rights grounds.**
+**Stage: round 12 - the Map tab and "Show on map" are live; the native map is not.**
 
 The first map release covers **Terminal 1, Levels 1 and 2**. **62 verified place records
 are committed and served** by `GET /api/places`. None of them carries a coordinate:
 Agent 3 confirmed that Fraport's Legal Notice reserves reproduction of its map content,
 so the 41 measured gate offsets were **withdrawn**. Every place ships as a searchable
-row with its floor, area, access type and an official deep link. The Map tab itself is
-**not** in the app yet: it lands when Agent 1 mounts Agent 2's `src/map.js`.
+row with its floor, area, access type and an official deep link.
+
+The Map tab is a real, fourth tab in the app now, and it works **without** Agent 2's
+`src/map.js`: directory, floor filter, search, show-more, place details and the
+official-map fallback are all served by `src/app.js`. Answers in Services, chat and
+saved guidance carry "Show on map" for the five places their own sources support, with a
+chooser that names floor and area when more than one matches.
 
 Read `docs/map/HANDOFF.md` before writing any map code, then `docs/map/EVIDENCE.md`
 R1-R8 for why there are no pins.

@@ -77,14 +77,17 @@ status carried by a left rule plus a word label, and hairlines instead of shadow
 The full specification, including the resolutions of two review findings, is
 [`docs/DESIGN-BRIEF.md`](docs/DESIGN-BRIEF.md).
 
-Two controls deserve a specific warning, because their labels could mislead:
+Four tabs - **Departures, Services, Help, Map** - swap the main view, and the active
+tab is marked by an underline as well as colour. **Departures** opens first, with the
+departure board as the first block on the page. A separate **Profile** view sits behind
+the person button at the top right. There are two controls whose labels could mislead:
 
-**The "Ask AI" button.** A launcher in the bottom-left opens a slide-out chat
-panel. It is labelled "Ask AI" because that is the requested product label - but
-**there is no AI in the loop**. It calls the same deterministic matcher over the
-same pre-written cards as the main page, and it produces byte-identical answers,
-statuses and source lists. The panel says so, in a sentence that sits below its
-title and is visible without scrolling:
+**The "Ask AI" button.** A launcher in the bottom-right opens a slide-out chat panel,
+anchored above the button at about 70% of the viewport height. It is labelled "Ask AI"
+because that is the requested product label - but **there is no AI in the loop**. It
+calls the same deterministic matcher over the same pre-written cards as the main page,
+and it produces byte-identical answers, statuses and source lists. The panel says so,
+in a sentence that sits below its title and is visible without scrolling:
 
 > Sourced answer matcher - not generative AI. Answers come from pre-written cards
 > checked against official sources. It will decline rather than guess.
@@ -93,31 +96,34 @@ That statement is a requirement, not decoration: it is acceptance criterion A5, 
 is asserted by an automated test, and a close paraphrase also appears on the main
 page under the input.
 
-**The profile button.** A circular button in the top-right, labelled "About this
-session", opens a small popover. It is **not** an account menu. There is no
-sign-in, no saved booking, and nothing is stored or sent anywhere, so the popover
-says exactly that and then lists only facts that are true of the running session:
-the airport, how many sourced topics loaded, the date the content was checked, and
-the flight-data mode. A "My trips / Settings" menu would have been a fabricated
-feature.
+**The profile button.** A labelled circular button in the top-right opens a separate
+Profile view with its own title and a Back control. It is **not** an account menu.
+There is no sign-in, no saved booking, and nothing leaves the browser; the only thing
+it stores is a display name, an optional photo, and answers the passenger explicitly
+saved - all in `localStorage`. A "My trips / Settings" menu would have been a
+fabricated feature.
 
 ```
-[FRA] Ask the Airport              [status strip]  [ P ]   <- profile, top-right
-  What do you need right now?
-  [ question ................................ ] [ Ask ]
-  Answer matcher, not a chatbot - 11 sourced topics
-  [ example ] [ example ] [ example ]
-  ---- answer plane -------------------------------------
-  ---- flight board (only for flight questions) ---------
-  ---- coverage -----------------------------------------
-                                                    [ Ask AI ]  <- launcher, bottom-left
+[ logo ] Comfortfly   Departures  Services  Help  Map        ( P ) Profile
+  Frankfurt Airport · FRA    Flight data simulated
+  ---- departure board (first thing on the page) -----------------------
+  ---- search, rows, Show more -----------------------------------------
+                                                [ Ask AI ]  <- bottom-right
 ```
+
+**Map and "Show on map".** The Map tab lists 62 places across Terminal 1 Levels 1 and
+2, with a floor filter, search and a per-place official deep link. Answers in Services,
+chat and saved guidance show **Show on map** only for places their own cited sources
+support; when more than one matches, the passenger chooses by floor and area. **No pin
+is drawn anywhere** - no record has a verified position, so every place ends at the
+official map instead. See [`docs/map/HANDOFF.md`](docs/map/HANDOFF.md) and
+[`docs/map/EVIDENCE.md`](docs/map/EVIDENCE.md).
 
 Keyboard: the skip link goes to the question box; the answer receives focus after a
 result renders; `Escape` closes the chat panel and returns focus to the launcher;
-`Escape` closes the profile popover and returns focus to the profile button. On
-mobile the chat panel covers the viewport and traps focus; on desktop it does not,
-because the page behind it is still usable.
+`Escape` closes the Profile view and returns focus to the profile button. On mobile the
+chat panel covers the viewport and traps focus; on desktop it does not, because the page
+behind it is still usable.
 
 ### Regression checks run against the redesigned interface
 

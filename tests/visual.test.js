@@ -124,25 +124,25 @@ test('V2 - the favicon is a data: URI built from the same path geometry', () => 
 /* -------------------------------------------------------------- V3/V4 views */
 
 test('V4 - three tabs in order, Departures selected by default', () => {
-  const order = [...html.matchAll(/id="tab-(departures|services|help)"/g)].map((m) => m[1]);
-  assert.deepEqual(order, ['departures', 'services', 'help'],
-    'tabs must exist in the order Departures, Services, Help');
+  const order = [...html.matchAll(/id="tab-(departures|services|help|map)"/g)].map((m) => m[1]);
+  assert.deepEqual(order, ['departures', 'services', 'help', 'map'],
+    'tabs must exist in the order Departures, Services, Help, Map');
 
   const departuresTag = html.match(/<button[^>]*id="tab-departures"[^>]*>/)[0];
   assert.match(departuresTag, /aria-selected="true"/,
     'Departures must be the default selected tab');
 
-  const viewOrder = [...html.matchAll(/id="view-(departures|services|help)"/g)].map((m) => m[1]);
-  assert.deepEqual(viewOrder, ['departures', 'services', 'help'],
+  const viewOrder = [...html.matchAll(/id="view-(departures|services|help|map)"/g)].map((m) => m[1]);
+  assert.deepEqual(viewOrder, ['departures', 'services', 'help', 'map'],
     'panels must follow tab order in the DOM');
 });
 
 test('V4 - tab semantics are correct and panels are hidden rather than removed', () => {
   assert.match(html, /role="tablist"/, 'the tab strip must be a tablist');
-  assert.equal((html.match(/role="tab"/g) || []).length, 3, 'exactly three tabs');
-  assert.equal((html.match(/role="tabpanel"/g) || []).length, 3, 'exactly three panels');
+  assert.equal((html.match(/role="tab"/g) || []).length, 4, 'exactly four tabs');
+  assert.equal((html.match(/role="tabpanel"/g) || []).length, 4, 'exactly four panels');
 
-  for (const id of ['departures', 'services', 'help']) {
+  for (const id of ['departures', 'services', 'help', 'map']) {
     const tag = html.match(new RegExp(`<button[^>]*id="tab-${id}"[^>]*>`))[0];
     assert.match(tag, new RegExp(`aria-controls="view-${id}"`),
       `tab-${id} must point at its own panel`);

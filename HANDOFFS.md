@@ -1143,3 +1143,75 @@ own `?poi=gate-b58` panel printed Level 1, so OSM is the wrong one there.
   images.
 - Flight provider unchanged: still the labelled 40-row demo, **0 real FRA rows fetched**,
   paid integration still **paused**.
+---
+
+## H-013 - 2026-11-28 - Coordinator - "Show on map" wired from answers
+
+The gap recorded in H-012 is closed: answer cards now carry `placeIds`, and the
+control resolves them to the directory by **stable id only** - never by name, so
+editing a place's name cannot break a saved answer.
+
+### The linking rule, and why it is narrow
+
+A place may be linked **only when one of that card's own cited sources names it**.
+"The place exists" and "the card is about that kind of thing" are both too weak,
+because the control sends a passenger to a specific desk.
+
+Applying that rule by hand removed two links that a looser rule would have kept:
+
+- `first-aid` **does not** link the Medical Center. No cited source mentions it, and
+  the clinic number on Fraport's archived page (`+49 69 690-66767`) is not the number
+  the official map panel publishes for the Medical Center (`+49 69 693469`). Those two
+  numbers must not be conflated.
+- `accessibility-assistance` links **only** the Service Point. The FraCareServices page
+  it cites puts that desk at **Terminal 3, Area J, Level 3**; the directory covers
+  Terminal 1. The T1 FraCare desks are real - both were confirmed on the official map's
+  own search - but pointing at them would send the passenger somewhere the answer never
+  described. The fix is Terminal 3 records, not a looser rule.
+
+Five links ship: `pharmacy-locations` (2), `first-aid` (1), `accessibility-assistance`
+(1), `sunflower-lanyard` (1).
+
+### A conflicting official record, now labelled instead of trusted
+
+The official map panel for `medical-center-t1-a-l1` states **Terminal 1 / Area A /
+Level 1**, but its own description places the centre in the **Frankfurt Airport Center
+(FAC), section D, level 2**, over a pedestrian bridge. Both cannot be right. The record
+is now `informationStatus: "uncertain"` with a `statusDetail` explaining the conflict,
+and the place detail card renders that status - previously it was in the data and
+invisible on screen, which is the worst of both.
+
+### Verified in a real browser (localhost, fresh context)
+
+- Services -> pharmacy -> chooser (floor + area) -> Map, Level 2 auto-selected, detail
+  card with the no-pin note and the per-place official deep link -> **Back** restored
+  Services, the answer and focus on the exact choice.
+- Chat -> same chooser -> Map: chat closes so it cannot cover the map; **Back** reopens
+  the chat with the answer still in it.
+- Services -> wheelchair -> **Save answer** -> Profile -> reopen -> chooser -> opens a
+  **Level 1** place, floor switches correctly -> **Back** lands **inside Profile with the
+  same saved guidance open**.
+- `/api/places` forced to HTTP 500: the answer still renders and the control degrades to
+  "Open the official airport map" with a status line saying the directory could not load.
+  Departures, Help, Profile and chat unaffected.
+- 375px: no horizontal overflow, all four tabs fit, choice buttons stack at 108px tall.
+
+### Tests
+
+`node --test "tests/*.test.js"` -> **187 pass, 0 fail**. Three new assertions cover this
+change and would fail without it: every `placeId` resolves; a linked place is backed by
+a source its own card cites; no shipped record has a position or claims `verified-pin`;
+the Medical Center record is `uncertain` and says why.
+
+### Still open
+
+- **Agent 2's `codex/map-ui` does not exist on the remote.** The Map tab, directory,
+  floor filter, search, show-more, place details and official-map fallback all work
+  without it. When the module lands, Agent 1 adds `/map.js` and `/map.css` to the
+  `STATIC_FILES` allowlist **and** the `<link>` - deliberately not done in advance, since
+  a route to a missing file is the same defect class as the empty-board regression.
+- **Terminal 3 coverage** is the specific gap behind the `accessibility-assistance`
+  restriction.
+- **Visual approval pending a human**: no agent in these sessions can view images.
+- Flight provider unchanged: labelled 40-row demo, **0 real FRA rows fetched**, paid
+  integration paused.

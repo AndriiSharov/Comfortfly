@@ -47,5 +47,8 @@
     "url": "https://www.frankfurt-airport.com/en/travel-planning/special-needs/sunflower.html",
     "note": "Fraport's FAQ on this page covers who can wear a lanyard."
   },
+  "placeIds": [
+    "service-point-t1-b-l2"
+  ],
   "dataMode": "static-official"
 }

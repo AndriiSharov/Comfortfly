@@ -61,5 +61,8 @@
     "url": "https://www.frankfurt-airport.com/en/locations/i/informationsschalter/service-point-t1.html",
     "note": "Staffed daily 06:00-22:00 in Terminal 1, Area B, Level 2, and can confirm current medical contacts."
   },
+  "placeIds": [
+    "metropolitan-pharmacy-t1-b-l2"
+  ],
   "dataMode": "static-official"
 }

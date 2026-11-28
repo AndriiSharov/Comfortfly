@@ -371,7 +371,7 @@ test('the chat panel and the page share one answer path (A6)', REDESIGN, () => {
     || /matchQuestion\(question, state\.intents\)/.test(app);
   assert.ok(matchesInChat, 'the chat must use the shared matcher, not its own matching');
 
-  const sharedRenderer = /renderAnswer\(card, \{ collapseSources: true \}\)/.test(app);
+  const sharedRenderer = /renderAnswer\(card, \{[^}]*collapseSources: true/.test(app);
   assert.ok(sharedRenderer,
     'the chat must render through renderAnswer, so wording cannot drift between surfaces');
 });

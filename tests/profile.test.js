@@ -131,9 +131,10 @@ test('Profile is a region, not a tabpanel, and never enters the tablist', () => 
     'the panel must be focusable so opening it can move focus (R-1 guard)');
   assert.match(panelTag, /\bhidden\b/, 'the panel must start hidden');
 
-  // The tablist must still have exactly three tabs.
-  assert.equal((html.match(/role="tab"/g) || []).length, 3,
-    'adding Profile must not add a fourth tab');
+  // Profile is not one of the main views, so adding the Map tab must not add
+  // Profile to the count either: Map took the fourth tab, Profile stays outside.
+  assert.equal((html.match(/role="tab"/g) || []).length, 4,
+    'adding Profile must not add a tab - Map is the fourth tab, Profile is not');
 
   const tablist = html.slice(html.indexOf('role="tablist"'), html.indexOf('</nav>'));
   assert.ok(!/profile/i.test(tablist), 'the profile control must sit outside the tablist');

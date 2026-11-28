@@ -55,8 +55,9 @@
     ],
     "officialMapUrl": "https://map.frankfurt-airport.com/?poi=ambulanz-1",
     "dateChecked": "2026-11-28",
-    "informationStatus": "verified",
-    "notes": "Public area, Level 1. The only medical facility the official map draws on Levels 1 and 2."
+    "informationStatus": "uncertain",
+    "statusDetail": "The official map panel labels this place Terminal 1, Area A, Level 1, but its own description puts it in the Frankfurt Airport Center (FAC), section D, level 2, reached by a pedestrian bridge opposite Terminal 1. Both cannot be right, so treat the position as conflicting and follow the official map link on the day.",
+    "notes": "Public area. The only medical facility the official map draws on Terminal 1 Levels 1 and 2. The panel's own phone number is +49 69 693469, which differs from the clinic number on Fraport's archived overview page (+49 69 690-66767); the Medical Center is not named on that archived page, so the two must not be treated as the same number."
   },
   {
     "id": "metropolitan-pharmacy-t1-b-l2",

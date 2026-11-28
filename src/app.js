@@ -15,6 +15,14 @@ const { initProfile, openProfile, closeProfile } = profileModule ?? {};
 const savedModule = await import('/savedAnswers.js').catch(() => null);
 const isSaveable = savedModule?.isSaveable ?? (() => false);
 
+// The map is optional in the same way and for the same reason. It is the
+// heaviest module in the app and the newest, so it is the most likely to be
+// missing or broken - and if importing it could take the page down, a map
+// defect would take the departure board with it. With the map absent the
+// "Show on map" control still opens the directory details and the official
+// airport map link, which is honest and useful; it just cannot draw a canvas.
+const mapModule = await import('/map.js').catch(() => null);
+
 const state = { cards: new Map(), intents: null, flights: null, activeFixture: null };
 
 const OFFICIAL_BOARD_URL = 'https://www.frankfurt-airport.com/en/flights-and-transfer/departures.html';
@@ -174,6 +182,11 @@ function renderAnswer(card, options = {}) {
   // that rule; the renderer only asks.
   const control = isSaveable(card) ? saveControl(card) : null;
 
+  // "Show on map" appears only when the answer names places that exist in the
+  // directory. An answer about a rule rather than a building gets nothing,
+  // which is most of them.
+  const placeControl = mapControl(card, options.from ?? 'services');
+
   fragment.append(h('article', { class: 'answer-card', dataset: { status } },
     h('header', { class: 'card-head' },
       h('p', { class: 'card-question', text: card.question }),
@@ -185,6 +198,7 @@ function renderAnswer(card, options = {}) {
     h('p', { class: 'card-answer' }, richText(card.answer)),
     card.statusDetail ? h('p', { class: 'status-detail' }, h('strong', { text: 'Why this status: ' }), card.statusDetail) : null,
     control ?? null,
+    placeControl ? h('div', { class: 'place-control' }, placeControl) : null,
   ));
 
   if (card.variants?.length) {
@@ -267,9 +281,500 @@ function candidateButtons(onPick) {
   });
 }
 
+/* ---------- map: directory, place details and "Show on map" ----------
+   A place is always identified by its stable id from data/places/*.json. The
+   answer cards carry those ids in `placeIds`; nothing here derives a place id
+   from a name, so editing a place's name cannot break a saved answer.
+
+   The honesty rules this section enforces:
+   - a control appears only for ids that resolve to a real record, so a broken
+     reference is silence rather than a button that goes nowhere;
+   - nothing draws a pin. No record in this release has a verified position, so
+     every detail view leads to the official airport map instead; the pin branch
+     exists for the day positions are cleared, and is disabled for every
+     positionPrecision this build can see;
+   - when a question matches several places the passenger chooses, and each
+     choice states its floor and area, because that is the only thing that
+     tells two branches of the same shop apart. */
+
+const PLACES_PER_PAGE = 12;
+
+const mapState = {
+  places: new Map(), // id -> record
+  all: [],
+  planes: [],
+  notice: '',
+  loaded: false,
+  failed: false,
+  floorFilter: 'all',
+  query: '',
+  shown: PLACES_PER_PAGE,
+  selectedId: null,
+  selectedQuestion: null,
+  selectedCardId: null,
+  // Where a "Show on map" click came from, so Back can put it all back:
+  // { view, cardId, question, scrollY, control } | null
+  returnTo: null,
+};
+
+async function loadPlaceDirectory() {
+  try {
+    const response = await fetch('/api/places');
+    if (!response.ok) throw new Error(`places request failed (${response.status})`);
+    const body = await response.json();
+    mapState.all = Array.isArray(body.places) ? body.places : [];
+    for (const place of mapState.all) mapState.places.set(place.id, place);
+    mapState.planes = Array.isArray(body.planes) ? body.planes : [];
+    mapState.notice = typeof body.notice === 'string' ? body.notice : '';
+    mapState.loaded = true;
+  } catch {
+    // A missing directory must not stop Departures, Help, Profile or chat. The
+    // Map view states the failure; "Show on map" falls back to the official link.
+    mapState.failed = true;
+  }
+}
+
+/** "Terminal 1, Level 2, Area B" - only the parts a source actually states. */
+function whereLine(place) {
+  const parts = [place.terminal, place.floor];
+  if (place.area) parts.push(`Area ${place.area}`);
+  return parts.filter(Boolean).join(', ');
+}
+
+const PRECISION_NOTE = {
+  'area-only': 'The official map places this in the area named above, but publishes no usable position for it, so this release shows no pin. Open the official map to walk the last part.',
+  'position-withheld': 'This place is on the floor named above, but its position is not included in this release, so no pin is shown. Open the official map to find it.',
+  unknown: 'This release does not know where on the floor this place is, so no pin is shown. Open the official map to find it.',
+};
+
+const PLACE_STATUS_LABEL = {
+  uncertain: 'Sources disagree',
+  outdated: 'Possibly outdated',
+  unavailable: 'Not available',
+};
+
+function officialMapLink(place, label) {
+  if (!place.officialMapUrl) return null;
+  return h('a', {
+    class: 'link-button',
+    href: place.officialMapUrl,
+    target: '_blank',
+    rel: 'noopener noreferrer',
+    text: label ?? `Open ${place.name} on the official airport map`,
+  });
+}
+
+/** The generic official map, for when a record has no per-place deep link. */
+const OFFICIAL_MAP_URL = 'https://map.frankfurt-airport.com/?v=map&a=t1&lv=1';
+
+/**
+ * One row in a place list. It is a button because selecting it changes the
+ * detail card above; selection is announced with aria-current.
+ */
+function placeRow(place, { current = false } = {}) {
+  const row = h('button', {
+    type: 'button',
+    class: 'place-row',
+    'aria-current': current ? 'true' : null,
+    dataset: { placeId: place.id },
+  },
+  h('span', { class: 'place-name', text: place.name }),
+  h('span', { class: 'place-where', text: whereLine(place) }),
+  place.positionPrecision === 'area-only' || place.positionPrecision === 'position-withheld'
+    ? h('span', { class: 'place-flag', text: 'Area known, no pin' })
+    : null);
+
+  row.addEventListener('click', () => selectPlace(place.id));
+  return row;
+}
+
+/** The place list, filtered by the search box and the floor buttons. */
+function renderDirectory() {
+  const list = el('map-places');
+  const count = el('map-directory-count');
+  if (!list) return;
+
+  if (!mapState.loaded) {
+    list.replaceChildren();
+    if (count) {
+      count.textContent = mapState.failed
+        ? 'The place directory could not be loaded from the server.'
+        : 'Loading places...';
+    }
+    return;
+  }
+
+  const query = mapState.query.trim().toLowerCase();
+  const matched = mapState.all.filter((place) => {
+    if (mapState.floorFilter !== 'all' && place.floor !== mapState.floorFilter) return false;
+    if (!query) return true;
+    const haystack = [place.name, place.id, place.category, place.area, ...(place.searchAliases ?? [])]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(query);
+  });
+
+  const visible = matched.slice(0, mapState.shown);
+  list.replaceChildren(...visible.map((place) => placeRow(place, {
+    current: place.id === mapState.selectedId,
+  })));
+
+  if (count) {
+    const total = matched.length;
+    count.textContent = total === 0
+      ? `No place in this release matches "${mapState.query}". Try a shorter word, or search the official airport map.`
+      : `Showing ${visible.length} of ${total} ${total === 1 ? 'place' : 'places'}${mapState.floorFilter === 'all' ? '' : ` on ${mapState.floorFilter}`}. Every place links to the official airport map instead of a pin.`;
+  }
+
+  const more = el('map-more');
+  if (more) more.hidden = matched.length <= mapState.shown;
+
+  if (matched.length === 0 && mapState.query.trim()) {
+    list.append(h('p', { class: 'place-where' },
+      h('a', { href: OFFICIAL_MAP_URL, target: '_blank', rel: 'noopener noreferrer', text: 'Search the official Frankfurt Airport map' })));
+  }
+}
+
+/** The "where this is" card above the list. Never renders a pin. */
+function renderDetail() {
+  const detail = el('map-detail');
+  if (!detail) return;
+
+  const place = mapState.selectedId ? mapState.places.get(mapState.selectedId) : null;
+  if (!place) {
+    detail.hidden = true;
+    detail.replaceChildren();
+    return;
+  }
+
+  detail.hidden = false;
+  const note = PRECISION_NOTE[place.positionPrecision] ?? PRECISION_NOTE.unknown;
+  const source = (place.sources ?? []).find((entry) => entry.url) ?? null;
+
+  detail.replaceChildren(
+    h('h3', { text: place.name }),
+    h('p', { class: 'where-line', text: whereLine(place) }),
+    h('p', { class: 'precision-note', text: note }),
+    // A record whose own source contradicts itself has to say so here, or the
+    // passenger only ever sees the confident-looking location line above.
+    place.informationStatus && place.informationStatus !== 'verified'
+      ? h('p', { class: 'place-status' },
+        h('span', { class: 'place-status-tag', text: PLACE_STATUS_LABEL[place.informationStatus] ?? 'Unconfirmed' }),
+        h('span', { text: ` ${place.statusDetail ?? 'The sources for this place disagree.'}` }))
+      : null,
+    h('dl', {},
+      h('dt', { text: 'Category' }), h('dd', { text: place.category?.replace(/-/g, ' ') ?? 'Not stated' }),
+      h('dt', { text: 'Before or after security' }),
+      h('dd', { text: place.accessArea && place.accessArea !== 'unknown'
+        ? `${place.accessArea} area`
+        : 'Not stated by the source' }),
+      h('dt', { text: 'Position in this release' }),
+      h('dd', { text: place.positionPrecision === 'verified-pin' ? 'Verified pin' : 'Not shown - area only' }),
+    ),
+    source
+      ? h('p', { class: 'place-where' },
+        h('span', { text: 'Source: ' }),
+        h('a', { href: source.url, target: '_blank', rel: 'noopener noreferrer', text: source.title }),
+        h('span', { text: ` - ${source.publisher}, checked ${source.dateChecked}${source.sourceUpdated ? `, page updated ${source.sourceUpdated}` : ', page update date not stated'}` }))
+      : h('p', { class: 'place-where', text: 'Source: this record names none, which is a defect.' }),
+    h('p', { class: 'detail-actions' },
+      officialMapLink(place) ?? h('a', {
+        class: 'link-button',
+        href: OFFICIAL_MAP_URL,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        text: 'Open the official Frankfurt Airport map',
+      }),
+      h('button', {
+        type: 'button',
+        class: 'link-button',
+        text: 'Back to the place list',
+      }),
+    ),
+  );
+
+  detail.querySelector('.detail-actions button').addEventListener('click', () => {
+    mapState.selectedId = null;
+    renderDetail();
+    renderDirectory();
+    el('map-directory-heading')?.scrollIntoView({ block: 'start', behavior: 'auto' });
+  });
+
+  // Agent 2's module, when present, is told which place is selected. It may
+  // switch floor and highlight; it may not invent coordinates, and this call is
+  // guarded so a broken module cannot take the detail card down with it.
+  if (typeof mapModule?.selectPlace === 'function') {
+    try {
+      mapModule.selectPlace(place.id);
+    } catch {
+      live.textContent = 'The map view is unavailable, and the place details still work.';
+    }
+  }
+}
+
+/** Select a place by id: details, directory highlight, floor sync. */
+function selectPlace(placeId) {
+  if (!mapState.places.has(placeId)) return false;
+  mapState.selectedId = placeId;
+  renderDetail();
+  renderDirectory();
+  return true;
+}
+
+/**
+ * The "Show on map" control for an answer, or null when the answer names no
+ * place this build can open. Returning null is the normal case and the honest
+ * one: most answers are about rules, not buildings.
+ */
+function mapControl(card, from) {
+  const ids = Array.isArray(card.placeIds) ? card.placeIds : [];
+  if (ids.length === 0) return null;
+
+  // While the directory is still loading, or after it failed, the count is
+  // unknown. Rather than guess, fall back to the official map, which is the
+  // verification route the answer already cites.
+  if (!mapState.loaded) {
+    return h('a', {
+      class: 'link-button',
+      href: OFFICIAL_MAP_URL,
+      target: '_blank',
+      rel: 'noopener noreferrer',
+      text: 'Open the official airport map',
+    });
+  }
+
+  const known = ids.filter((id) => mapState.places.has(id));
+  if (known.length === 0) return null;
+
+  if (known.length === 1) {
+    const place = mapState.places.get(known[0]);
+    const button = h('button', {
+      type: 'button',
+      class: 'link-button',
+      text: `Show on map: ${place.name}`,
+    });
+    button.addEventListener('click', () => openPlace(known[0], { from, control: button }));
+    return button;
+  }
+
+  // Several places. Show the choice rather than picking one: the passenger is
+  // the only one who knows which pharmacy they are standing nearest.
+  const list = h('ul', { class: 'map-choice-list' }, known.map((id) => {
+    const place = mapState.places.get(id);
+    const row = h('button', {
+      type: 'button',
+      class: 'place-row',
+      dataset: { placeId: id },
+    },
+    h('span', { class: 'place-name', text: place.name }),
+    h('span', { class: 'place-where', text: whereLine(place) }));
+    row.addEventListener('click', () => openPlace(id, { from, control: row }));
+    return h('li', {}, row);
+  }));
+
+  return h('div', { class: 'map-choice' },
+    h('p', { class: 'map-choice-head', text: `${known.length} places match this answer - which one do you want?` }),
+    list);
+}
+
+/**
+ * openPlace - the single entry point for every "Show on map".
+ *
+ * Remembers the view, the answer and the scroll position so returning puts the
+ * passenger back exactly where they were, then hands the id to the map module.
+ */
+function openPlace(placeId, { from = 'search', control = null } = {}) {
+  const place = mapState.places.get(placeId);
+  if (!place) {
+    live.textContent = 'That place is no longer in this release of the guide, so nothing was opened.';
+    return false;
+  }
+
+  // Record where the passenger came from, including whether the chat was open
+  // and whether the answer was open inside Profile, so Back puts all of it back.
+  mapState.returnTo = {
+    view: activeView,
+    question: mapState.selectedQuestion,
+    cardId: mapState.selectedCardId,
+    from,
+    scrollY: window.scrollY,
+    control,
+    chatWasOpen: chatOpen,
+    profileWasOpen: profileOpen,
+  };
+
+  // The chat is a right-edge overlay. Leaving it open would cover the map the
+  // passenger just asked to see, so it closes here and reopens on return.
+  if (chatOpen) closeChat(false);
+
+  ensureMapReturnBar();
+  switchView('map');
+
+  // The floor must match the place, not whatever was on screen before. The
+  // directory filter is the one the passenger can see, so it is what gets set.
+  if (place.floor) {
+    mapState.floorFilter = place.floor;
+    mapState.query = '';
+    const search = el('map-search-input');
+    if (search) search.value = '';
+    mapState.shown = PLACES_PER_PAGE;
+    syncFloorButtons();
+  }
+
+  selectPlace(placeId);
+
+  if (typeof mapModule?.selectPlace === 'function') {
+    try {
+      mapModule.selectPlace(placeId);
+    } catch {
+      live.textContent = 'The map view is unavailable. The place details and the official map link still work.';
+    }
+  }
+
+  const heading = el('map-detail');
+  if (heading) {
+    heading.setAttribute('tabindex', '-1');
+    heading.focus({ preventScroll: false });
+    heading.addEventListener('blur', () => heading.removeAttribute('tabindex'), { once: true });
+  }
+
+  live.textContent = `${place.name}. ${whereLine(place)}. No pin is shown in this release; the official map link opens the airport's own map.`;
+  return true;
+}
+
+/** Put the passenger back where they were, answer included. */
+function returnFromMap() {
+  const remembered = mapState.returnTo;
+  mapState.returnTo = null;
+  const bar = el('map-return');
+  if (bar) bar.remove();
+
+  const view = remembered?.view && TAB_IDS.includes(remembered.view) ? remembered.view : 'departures';
+
+  // Coming from a saved answer means the passenger was inside Profile, which is
+  // not a tab. Reopening the same saved guidance is the only way Back returns
+  // them to what they were reading rather than to a tab they never chose.
+  if (remembered?.profileWasOpen && remembered.cardId) {
+    openProfileView();
+    if (typeof profileModule?.reopenSaved === 'function') profileModule.reopenSaved(remembered.cardId);
+    if (remembered.scrollY != null) window.scrollTo({ top: remembered.scrollY, behavior: 'auto' });
+    return;
+  }
+
+  switchView(view);
+
+  if (remembered?.scrollY != null) window.scrollTo({ top: remembered.scrollY, behavior: 'auto' });
+
+  // A chat question came from the chat panel, so the panel has to come back with
+  // the answer still in it; otherwise Back lands on a page with no answer on it.
+  if (remembered?.chatWasOpen && !chatOpen) openChat();
+
+  const target = remembered?.control;
+  if (target && target.isConnected) target.focus();
+  else if (remembered?.chatWasOpen) el('chat-input')?.focus();
+  else el(`tab-${view}`)?.focus();
+}
+
+/** The bar that says which answer the map was opened from, and offers Back. */
+function ensureMapReturnBar() {
+  const existing = el('map-return');
+  if (existing) existing.remove();
+
+  const remembered = mapState.returnTo;
+  if (!remembered?.question) return;
+
+  const bar = h('div', { id: 'map-return', class: 'map-return' },
+    h('p', { class: 'map-return-question', text: `From: ${remembered.question}` }),
+    h('button', { type: 'button', class: 'back-button', text: 'Back to the answer' }));
+
+  bar.querySelector('button').addEventListener('click', returnFromMap);
+
+  const view = el('view-map');
+  const inner = view?.querySelector('.view-inner');
+  if (inner) inner.prepend(bar);
+}
+
+/** The Level filter chips above the list. */
+const MAP_FLOORS = [
+  ['all', 'All floors'],
+  ['Level 1', 'Level 1'],
+  ['Level 2', 'Level 2'],
+];
+
+function syncFloorButtons() {
+  const nav = el('map-floors');
+  if (!nav) return;
+  for (const button of nav.querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.floor === mapState.floorFilter));
+  }
+}
+
+function initMapView() {
+  const nav = el('map-floors');
+  if (nav) {
+    for (const [value, label] of MAP_FLOORS) {
+      const button = h('button', { type: 'button', class: 'chip', 'aria-pressed': String(value === mapState.floorFilter), dataset: { floor: value }, text: label });
+      button.addEventListener('click', () => {
+        mapState.floorFilter = value;
+        mapState.shown = PLACES_PER_PAGE;
+        syncFloorButtons();
+        renderDirectory();
+      });
+      nav.append(button);
+    }
+  }
+
+  el('map-search-input')?.addEventListener('input', (event) => {
+    mapState.query = event.target.value;
+    mapState.shown = PLACES_PER_PAGE;
+    renderDirectory();
+  });
+
+  el('map-more')?.addEventListener('click', () => {
+    mapState.shown += PLACES_PER_PAGE;
+    renderDirectory();
+  });
+
+  const status = el('map-status');
+  if (status) {
+    if (mapState.failed) {
+      status.dataset.tone = 'warn';
+      status.textContent = 'The place directory could not be loaded, so search and place details are unavailable. Departures, Help, Profile and chat still work. The official airport map is linked below.';
+    } else if (mapState.notice) {
+      status.textContent = mapState.notice;
+    }
+  }
+
+  // Agent 2's canvas is optional. Hand it the real records and the mount point;
+  // if it throws, say so once and keep the directory usable.
+  if (typeof mapModule?.initMap === 'function' && !mapState.failed) {
+    try {
+      mapModule.initMap({
+        mount: el('map-mount'),
+        places: mapState.all,
+        planes: mapState.planes,
+        onSelect: (placeId) => selectPlace(placeId),
+      });
+    } catch {
+      mapState.notice = 'The interactive map could not start, so this release shows the searchable place list and the official airport map link instead.';
+      const mount = el('map-mount');
+      if (mount) mount.replaceChildren();
+      if (status) status.textContent = mapState.notice;
+      live.textContent = 'The interactive map could not start. Place search and details still work.';
+    }
+  } else if (status && !mapState.failed) {
+    status.dataset.tone = 'warn';
+    status.textContent = 'The interactive map is not available in this build, so this release shows the searchable place list. Each place opens on the official airport map.';
+  }
+
+  renderDirectory();
+  renderDetail();
+}
+
 /* ---------- views (tabs) ---------- */
 
-const TAB_IDS = ['departures', 'services', 'help'];
+const TAB_IDS = ['departures', 'services', 'help', 'map'];
 const tabs = TAB_IDS.map((id) => el(`tab-${id}`));
 
 let activeView = 'departures';
@@ -344,6 +849,8 @@ async function ask(question, ctx = VIEWS.departures) {
       return;
     }
     ctx.result.replaceChildren(renderAnswer(card));
+    mapState.selectedQuestion = card.question;
+    mapState.selectedCardId = card.id;
     live.textContent = `${card.question} - status: ${STATUS_LABEL[card.informationStatus]}.`;
     if (card.intent === 'flight-status') {
       await showFlightPanel();
@@ -775,7 +1282,9 @@ async function chatAsk(question) {
       if (!card) {
         entry.append(buildDecline(DECLINE_TEXT.missingCard));
       } else {
-        entry.append(renderAnswer(card, { collapseSources: true }));
+        entry.append(renderAnswer(card, { collapseSources: true, from: 'chat' }));
+        mapState.selectedQuestion = question;
+        mapState.selectedCardId = card.id;
         if (card.intent === 'cancellation') {
           entry.append(h('p', { class: 'handoff-note', text: CANCELLATION_HANDOFF }));
         }
@@ -898,7 +1407,7 @@ initProfile?.({
   // shell, so both are injected rather than reached for. The lookup resolves an
   // id at open time, which is what makes an edited answer show its new wording.
   getCard: (id) => state.cards.get(id),
-  renderAnswer: (card) => renderAnswer(card),
+  renderAnswer: (card) => renderAnswer(card, { from: 'saved' }),
   onClose: (viewId) => {
     profileOpen = false;
     restoreShellView(viewId);
@@ -988,6 +1497,12 @@ async function boot() {
   }
 
   await showFlightPanel();
+
+  // The place directory is loaded after the board, so a slow or failing map
+  // backend cannot delay the departures a passenger opens the app for. Failure
+  // is recorded in mapState.failed and reported in the Map view only.
+  await loadPlaceDirectory();
+  initMapView();
 
   live.textContent = 'Ready. Ask a question or choose an example.';
 }

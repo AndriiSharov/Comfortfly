@@ -72,5 +72,8 @@
     "url": "https://www.frankfurt-airport.com/en/travel-planning/special-needs.html",
     "note": "Fraport's own Special Needs page is the place to re-check the 48-hour rule before you travel."
   },
+  "placeIds": [
+    "service-point-t1-b-l2"
+  ],
   "dataMode": "static-official"
 }

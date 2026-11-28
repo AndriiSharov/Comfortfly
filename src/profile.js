@@ -690,6 +690,19 @@ function removeSavedAnswer(id) {
 
 /* --- the API the shared answer renderer in app.js uses -------------------- */
 
+/**
+ * Reopen one saved answer by id, for a caller that arrives from outside the
+ * panel - the map's Back control restoring the guidance the passenger was
+ * reading before they opened a place. Returns true when the answer opened.
+ */
+export function reopenSaved(id) {
+  if (typeof id !== 'string' || !id) return false;
+  const saved = readSaved(window.localStorage);
+  if (!saved.includes(id)) return false;
+  reopenSavedAnswer(id);
+  return true;
+}
+
 /** Is this answer already saved? Drives the "Saved" label. */
 export function isAnswerSaved(id) {
   return readSaved(window.localStorage).includes(id);

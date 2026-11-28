@@ -1015,6 +1015,210 @@ main { padding-bottom: 96px; }
   .board-row { row-gap: 4px; }
 }
 
+/* ---------- Map view ----------
+   The directory and the "where this is" card are Agent 1's; the interactive
+   canvas inside #map-mount belongs to /map.js, which Agent 2 owns and whose
+   stylesheet is /map.css. Everything here has to look finished with that
+   module absent, because a missing map must not leave a broken-looking page.
+   No rule here draws a pin: no place in this release has a verified position,
+   so a marker would be an invented fact. */
+
+.map-mount:empty { display: none; }
+
+.map-mount {
+  margin: 0 0 20px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.map-status {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--status-unavailable);
+  border-radius: var(--radius);
+  color: var(--ink-soft);
+  font-size: 16px;
+}
+
+.map-status:empty { display: none; }
+
+.map-status[data-tone="warn"] { border-left-color: var(--status-amber); color: var(--ink); }
+
+.map-subtitle {
+  margin: 0 0 6px;
+  font-size: 20px;
+  color: var(--navy);
+}
+
+.map-count {
+  margin: 0 0 12px;
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+
+.map-places {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+.place-row {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  text-align: left;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font: inherit;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.place-row:hover { border-color: var(--teal); }
+
+.place-row[aria-current="true"] {
+  border-color: var(--teal);
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+
+.place-name { font-weight: 600; }
+
+.place-where {
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+
+.place-flag {
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--status-unavailable);
+  border: 1px solid currentColor;
+}
+
+/* The answer the passenger came from, kept in view while they look at the map.
+   Hiding it would mean losing their place; the back control restores it. */
+.map-return {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.map-return p { margin: 0; }
+
+.map-return-question {
+  flex: 1 1 260px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.map-detail {
+  margin: 0 0 24px;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--teal);
+  border-radius: var(--radius);
+}
+
+.map-detail h3 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  color: var(--navy);
+}
+
+.map-detail .where-line {
+  margin: 0 0 12px;
+  color: var(--ink-soft);
+  font-size: 16px;
+}
+
+.map-detail .precision-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: var(--page);
+  border-left: 3px solid var(--status-amber);
+  border-radius: var(--radius);
+  font-size: 15px;
+}
+
+.map-detail .place-status {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: var(--page);
+  border-left: 3px solid var(--status-cancelled);
+  border-radius: var(--radius);
+  font-size: 15px;
+}
+
+.place-status-tag {
+  font-weight: 600;
+}
+
+.map-detail dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.map-detail dt { color: var(--ink-soft); }
+.map-detail dd { margin: 0; }
+
+.map-detail .detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.map-choice { margin: 0 0 16px; }
+
+.place-control { margin: 4px 0 12px; }
+
+.place-control .map-choice-head { margin: 0 0 6px; font-weight: 600; }
+
+.map-choice-head {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.map-choice-list {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A choice has to say which floor and area, because two branches of the same
+   pharmacy are only distinguishable by where they are. */
+.map-choice-list .place-row .place-where { color: var(--ink); }
+
+@media (max-width: 640px) {
+  .map-places,
+  .map-choice-list { grid-template-columns: 1fr; }
+
+  .map-detail dl { grid-template-columns: 1fr; }
+  .map-detail dt { margin-top: 6px; }
+}
+
 /* ---------- Dark mode ---------- */
 
 @media (prefers-color-scheme: dark) {

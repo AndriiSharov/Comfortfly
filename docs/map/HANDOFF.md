@@ -2,6 +2,22 @@
 
 **Read this first. Then start.** Written 2026-11-28.
 
+## Status as of this commit
+
+| Item | State |
+|---|---|
+| `data/places/` | 62 records live: **14 on Level 1, 48 on Level 2**. 41 gates, 10 accessibility, 5 information, 3 other, 1 service point, 1 pharmacy, 1 medical. |
+| `position` on every record | **`null`.** No pins anywhere. Unchanged and intentional. |
+| `GET /api/places` | Serving the directory. |
+| Map tab | **Live in this build** — the tab, the directory, floor filter, search, show-more, place details and the official-map fallback all work with `src/map.js` absent. |
+| "Show on map" from answers | **Live** from Services, chat and saved answers. It is driven by `placeIds` in `data/answers/*.json`. |
+| `src/map.js` / `src/map.css` | **Not present.** Agent 2 has not delivered them. The build says so plainly instead of showing a broken canvas. |
+
+Five answer-to-place links ship today: `pharmacy-locations` → pharmacy + Service Point,
+`first-aid` → pharmacy, `accessibility-assistance` → Service Point, `sunflower-lanyard`
+→ Service Point. `tests/places.test.js` enforces both that every id resolves and that
+the linking rule below holds, so the control cannot drift away from the evidence.
+
 ## Base
 
 Branch from the **tip of `origin/main`**, which is the commit that contains this
@@ -249,7 +265,7 @@ empty-board regression happened exactly this way.
 An answer card lists the places it can point at:
 
 ```json
-"placeIds": ["pharmacy-t1-b-l2", "pharmacy-t1-z-l3", "pharmacy-squaire"]
+"placeIds": ["metropolitan-pharmacy-t1-b-l2", "service-point-t1-b-l2"]
 ```
 
 This is a new optional field on the answer schema (`data/schema/answer.schema.json`,
@@ -258,14 +274,33 @@ Agent 1). The rule:
 - **0 ids, or ids that resolve to nothing** → no "Show on map" control at all. Do not
   show a button that cannot work.
 - **1 id** → one button that opens it.
-- **more than 1** → a chooser, because three pharmacies is a real choice. Each option
+- **more than 1** → a chooser, because three branches is a real choice. Each option
   shows **terminal · floor · area** (and public/after-security when known), so the
-  passenger can tell `Terminal 1, Area B, Level 2` from `Terminal 1, Area Z, Level 3`.
+  passenger can tell `Terminal 1, Area B, Level 2` from `Terminal 1, Area B, Level 1`.
   Never silently pick one.
+
+**A place may only be linked when one of that card's own cited sources names it**
+(`fra-pharmacy-b` for the Area B pharmacy, `fra-service-point` for the Service Point,
+and so on). This is narrower than "the place exists" and narrower than "the card is
+about that kind of thing", because the control sends the passenger to a specific desk.
+Two consequences worth keeping:
+
+- `first-aid` does **not** link the Medical Center. No source it cites mentions it,
+  and the clinic number on the archived page (`+49 69 690-66767`) is not the number
+  the official map panel publishes for the Medical Center (`+49 69 693469`).
+- `accessibility-assistance` links **only** the Service Point. The FraCareServices page
+  it cites places that desk at **Terminal 3, Area J, Level 3**, which this Terminal 1
+  directory does not cover. The Terminal 1 FraCare desks are real — both appear on the
+  official map — but pointing at one of them would go somewhere the answer never
+  described. Close that gap by adding Terminal 3 records, not by loosening the rule.
+
+`tests/places.test.js` enforces the rule, so a future link without source backing
+fails the suite rather than shipping.
 
 Saved answers store the **answer id**, not the place id, so a saved answer re-renders
 with today's wording and today's place list. The saved-answer view gets the same
-"Show on map" control through the same `openPlace` call.
+"Show on map" control through the same `openPlace` call, and Back returns to Profile
+with that saved guidance still open.
 
 ## Shared URL
 
@@ -273,7 +308,7 @@ Floor and place must survive a copied link. Use the hash so it never reaches the
 server:
 
 ```
-#map?floor=2&place=pharmacy-t1-b-l2
+#map?floor=2&place=metropolitan-pharmacy-t1-b-l2
 #map?floor=1                  (floor only)
 #map                          (map, default floor at Level 2)
 ```

@@ -273,15 +273,44 @@ test('the gate directory keeps the measured counts without the coordinates', () 
 test('every place named by an answer exists in the directory', () => {
   const ids = new Set(rows.map((r) => r.id));
   const referenced = ANSWERS.flatMap((card) => card.placeIds ?? []);
-  // Answers do not reference places yet. That is a real gap, recorded in
-  // docs/map/HANDOFF.md, not something to paper over: this test starts doing
-  // work the moment the first placeId is added, and a broken one fails here
-  // instead of in the browser.
-  if (referenced.length === 0) {
-    assert.ok(ANSWERS.length > 0, 'no answers loaded at all');
-    return;
+  // A broken reference must fail here rather than in the browser, where the
+  // "Show on map" control would silently disappear.
+  for (const [cardId, id] of ANSWERS.flatMap((card) => (card.placeIds ?? []).map((p) => [card.id, p]))) {
+    assert.ok(ids.has(id), `answer "${cardId}" references place "${id}", which is not in data/places/`);
   }
-  for (const id of referenced) {
-    assert.ok(ids.has(id), `an answer references place "${id}", which is not in data/places/`);
-  }
+  assert.ok(referenced.length > 0, 'no answer links to a place at all, so the map control is unreachable');
 });
+
+test('an answer links only to places one of its own sources names', () => {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const linked = [];
+  for (const card of ANSWERS) {
+    const cited = new Set((card.sources ?? []).map((s) => s.id));
+    for (const placeId of card.placeIds ?? []) {
+      const place = byId.get(placeId);
+      const backing = (place.sources ?? []).filter((s) => cited.has(s.id));
+      assert.ok(
+        backing.length > 0,
+        `answer "${card.id}" sends the passenger to "${placeId}", but none of the sources it cites supports that place`,
+      );
+      linked.push(`${card.id} -> ${placeId}`);
+    }
+  }
+  // Pins are not cleared, so nothing in this release may claim a verified
+  // position. A record that gains one needs a map background first.
+  for (const place of rows) {
+    assert.equal(place.position, null, `${idOf(place)}: has a position, but no verified floor-plan background ships`);
+    assert.notEqual(place.positionPrecision, 'verified-pin', `${idOf(place)}: claims a verified pin`);
+  }
+  assert.equal(linked.length, 5, `expected 5 answer-to-place links, found ${linked.length}: ${linked.join(', ')}`);
+});
+
+test('a place whose own source contradicts itself is not marked verified', () => {
+  const medical = rows.find((r) => r.id === 'medical-center-t1-a-l1');
+  assert.ok(medical, 'the Medical Center record disappeared');
+  // The official map panel says Terminal 1 / Area A / Level 1 while its text
+  // places the centre in the Frankfurt Airport Center at level 2.
+  assert.equal(medical.informationStatus, 'uncertain', 'the conflicting Medical Center record must not read as verified');
+  assert.match(medical.statusDetail, /Frankfurt Airport Center/, 'the conflict must be explained, not just flagged');
+});
+

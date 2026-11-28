@@ -24,6 +24,7 @@
           <button id="tab-departures" class="tab" role="tab" data-view="departures" aria-selected="true" aria-controls="view-departures">Departures</button>
           <button id="tab-services" class="tab" role="tab" data-view="services" aria-selected="false" aria-controls="view-services" tabindex="-1">Services</button>
           <button id="tab-help" class="tab" role="tab" data-view="help" aria-selected="false" aria-controls="view-help" tabindex="-1">Help</button>
+          <button id="tab-map" class="tab" role="tab" data-view="map" aria-selected="false" aria-controls="view-map" tabindex="-1">Map</button>
         </div>
       </nav>
       <button id="profile-button" class="profile-button" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="profile-panel">
@@ -133,6 +134,31 @@
             <h3 id="staff-heading" class="staff-title">Show airport staff</h3>
           </section>
           <p class="coverage-pointer">Comfortfly answers questions about this airport from official sources. It does not book, change or cancel flights, and it cannot access a booking or an account. For anything it cannot answer, the answer says so and points to a staffed Service Point.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-map" class="view" role="tabpanel" aria-labelledby="tab-map" hidden>
+      <div class="view-inner">
+        <div class="prose">
+          <h2 class="view-title">Airport map</h2>
+          <p class="view-lede">Terminal 1, Levels 1 and 2. Every place names its source and links to the official airport map.</p>
+        </div>
+        <div id="map-mount" class="map-mount"></div>
+        <p id="map-status" class="map-status"></p>
+        <div class="prose">
+          <div id="map-detail" class="map-detail" hidden></div>
+          <section id="map-directory" class="map-directory" aria-labelledby="map-directory-heading">
+            <h3 id="map-directory-heading" class="map-subtitle">Places in this release</h3>
+            <div id="map-floors" class="chips" aria-label="Filter by floor"></div>
+            <div class="search-note">
+              <label for="map-search-input">Search places</label>
+              <input id="map-search-input" type="search" placeholder="e.g. pharmacy, C13, prayer room" autocomplete="off">
+            </div>
+            <p id="map-directory-count" class="map-count"></p>
+            <div id="map-places" class="map-places"></div>
+            <button id="map-more" class="link-button" type="button" hidden>Show more places</button>
+          </section>
         </div>
       </div>
     </section>
