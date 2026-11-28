@@ -65,11 +65,23 @@ export function matchQuestion(question, intentTable) {
   const unsupportedRanked = rank(unsupported, paddedQuery);
 
   const flightNumber = paddedQuery.match(FLIGHT_NUMBER_PATTERN);
-  const flightIntent = supportedRanked.find((entry) => entry.intent.id === 'flight-status');
-  if (flightNumber && flightIntent) {
-    flightIntent.score += PHRASE_WEIGHT;
-    flightIntent.matched.push(`flight number ${flightNumber[0].toUpperCase()}`);
-    supportedRanked.sort((a, b) => b.score - a.score);
+  if (flightNumber) {
+    const label = `flight number ${flightNumber[0].trim().toUpperCase()}`;
+    const flightIntent = supportedRanked.find((entry) => entry.intent.id === 'flight-status');
+    if (flightIntent) {
+      flightIntent.score += PHRASE_WEIGHT;
+      flightIntent.matched.push(label);
+      supportedRanked.sort((a, b) => b.score - a.score || a.intent.id.localeCompare(b.intent.id));
+    } else if (!supportedRanked.length && !unsupportedRanked.length) {
+      // A bare flight number ("What about LH 400?", "LH400 status please") is a
+      // flight-status question even though no keyword matched. It is only added
+      // when nothing else matched at all, so genuine topical wording ("visa for
+      // LH 400") is never displaced and existing routing is unchanged.
+      const intent = supported.find((entry) => entry.id === 'flight-status');
+      if (intent) {
+        supportedRanked.push({ intent, score: WORD_WEIGHT, matched: [label] });
+      }
+    }
   }
 
   const bestSupported = supportedRanked[0];

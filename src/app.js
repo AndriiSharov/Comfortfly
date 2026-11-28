@@ -15,7 +15,15 @@ function h(tag, props = {}, ...children) {
     if (value === null || value === undefined || value === false) continue;
     if (key === 'class') node.className = value;
     else if (key === 'text') node.textContent = value;
-    else node.setAttribute(key, value);
+    else if (key === 'dataset') {
+      // Plain attribute objects are expected here; a nested object would be
+      // coerced to "[object Object]" by setAttribute, silently dropping the
+      // hook CSS relies on (previously left every card with the default border).
+      for (const [dataKey, dataValue] of Object.entries(value)) {
+        if (dataValue === null || dataValue === undefined || dataValue === false) continue;
+        node.dataset[dataKey] = String(dataValue);
+      }
+    } else node.setAttribute(key, value);
   }
   for (const child of children.flat()) {
     if (child === null || child === undefined || child === false) continue;
@@ -65,6 +73,20 @@ function sourceList(sources) {
 
 function section(title, ...body) {
   return h('section', { class: 'card-section' }, h('h3', { text: title }), ...body);
+}
+
+/**
+ * Moves keyboard focus to the freshly rendered answer so a screen-reader or
+ * keyboard user is taken to the result instead of being left at the input.
+ * A plain <article> is not focusable, so the card is given tabindex="-1",
+ * focused, then the tabindex is removed so it does not linger in tab order.
+ */
+function focusResult() {
+  const target = result.querySelector('.answer-card, .decline-card');
+  if (!target) return;
+  target.setAttribute('tabindex', '-1');
+  target.focus({ preventScroll: false });
+  target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
 }
 
 function renderAnswer(card) {
@@ -137,6 +159,7 @@ function showDecline({ title, body, extra }) {
     ),
   ));
   el('flight-panel').hidden = true;
+  focusResult();
 }
 
 async function ask(question) {
@@ -162,8 +185,7 @@ async function ask(question) {
     if (card.intent === 'cancellation') {
       result.append(h('p', { class: 'handoff-note', text: 'Related: this prototype also documents what care a delay triggers, using the same source.' }));
     }
-    result.querySelector('h3')?.setAttribute('tabindex', '-1');
-    result.querySelector('.answer-card')?.focus?.();
+    focusResult();
     return;
   }
 

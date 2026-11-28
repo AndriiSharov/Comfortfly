@@ -104,6 +104,29 @@ test('unsupported topics are declined with a reason instead of answered', () => 
   }
 });
 
+test('a bare flight number still reaches flight status', () => {
+  // Passengers often type only "LH400 status" or "What about LH 400?". Before
+  // the fix these fell through to "no verified answer", which wrongly implies
+  // the prototype cannot discuss the flight the passenger just named.
+  for (const question of [
+    'LH400 status please',
+    'What about LH 400?',
+    'LX 16',
+    'AB123',
+  ]) {
+    const match = matchQuestion(question, INTENTS);
+    assert.equal(match.kind, 'answer', question);
+    assert.equal(match.intentId, 'flight-status', question);
+  }
+});
+
+test('a bare flight number does not displace a genuine topical match', () => {
+  // "visa" must still be declined as out of scope, even with a flight number.
+  const match = matchQuestion('Do I need a visa for LH 400?', INTENTS);
+  assert.equal(match.kind, 'out-of-scope');
+  assert.equal(match.intentId, 'visa-entry');
+});
+
 test('an ambiguous question asks the passenger to disambiguate', () => {
   const match = matchQuestion('Is the pharmacy near the train station?', INTENTS);
   assert.equal(match.kind, 'ambiguous');
