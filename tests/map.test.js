@@ -353,3 +353,31 @@ test('the shell never enables the development fixtures', async () => {
   assert.ok(!/fixtures\s*:\s*true/.test(shell), 'app.js must never pass fixtures: true');
   assert.ok(!/fixtures\s*:\s*true/.test(html), 'index.html must never enable fixtures');
 });
+
+test('no interactive element is nested inside the result button', () => {
+  // An <a> inside a <button> is invalid markup. In the browser it appends the
+  // link text to the button's accessible name, so every row was announced as
+  // a link that opened the official map, and it added a second tab stop per
+  // row: 124 focus stops for 62 results. The link must be a sibling.
+  const start = map.indexOf('function renderResults(');
+  const end = map.indexOf('\nfunction ', start + 10);
+  const body = map.slice(start, end > start ? end : map.length);
+  const buttonStart = body.indexOf('map-result-btn');
+  const buttonEnd = body.indexOf("item.appendChild(button)");
+  assert.ok(buttonStart > -1 && buttonEnd > buttonStart, 'the result button must be built here');
+  const buttonCode = body
+    .slice(buttonStart, buttonEnd)
+    .replace(/\/\/.*$/gm, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/<a\b|make\('a'/.test(buttonCode), 'the result button must contain no link');
+  assert.match(body, /item\.appendChild\(button\);[\s\S]*?make\('a'/, 'the official link is a sibling of the button');
+  assert.match(body, /aria-label', 'Official map for '/, 'each official link names its own place');
+});
+test('the row-level official link is a full-size touch target', () => {
+  // It became its own control when it stopped being nested in the button, so it
+  // must meet the same 44px minimum as every other map control.
+  assert.match(mapCss, /\.map-result-official a\s*\{[^}]*min-height:\s*44px/s,
+    'the per-row official link must be at least 44px tall');
+  assert.match(mapCss, /\.map-result-item\s*\{[^}]*flex:\s*0 0 auto/s,
+    'result rows must not shrink inside the flex column, or they collapse');
+});

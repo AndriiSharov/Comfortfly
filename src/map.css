@@ -339,20 +339,28 @@
   overflow-y: auto;
 }
 
+.map-result-item {
+  flex: 0 0 auto;
+  border: 2px solid var(--rule, #D3DCE5);
+  border-radius: var(--radius, 8px);
+  background: var(--surface, #FFFFFF);
+  overflow: hidden;
+}
+
 .map-result-btn {
   width: 100%;
   min-height: 44px;
   font: inherit;
   text-align: left;
   padding: 9px 12px;
-  border: 2px solid var(--rule, #D3DCE5);
-  border-radius: var(--radius, 8px);
-  background: var(--surface, #FFFFFF);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--ink, #15283B);
   cursor: pointer;
 }
 
-.map-result-btn:hover { border-color: var(--navy, #10243A); }
+.map-result-btn:hover { background: var(--page, #F3F6FA); }
 
 .map-result-btn:focus-visible {
   outline: var(--focus-ring, 3px solid #1B6FD8);
@@ -360,7 +368,13 @@
 }
 
 .map-result-btn[aria-selected="true"] {
-  border-color: var(--focus-ring-color, #1B6FD8);
+  background: var(--page, #F3F6FA);
+  border-left: 4px solid var(--focus-ring, #1B6FD8);
+  padding-left: 8px;
+}
+
+.map-result-item:has(.map-result-btn[aria-selected="true"]) {
+  border-color: var(--focus-ring, #1B6FD8);
 }
 
 .map-result-name {
@@ -375,11 +389,14 @@
 }
 
 .map-result-official {
-  display: inline-block;
-  margin-top: 4px;
+  display: flex;
+  padding: 0 12px 6px;
 }
 
 .map-result-official a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--accent, #12457f);
   font-weight: 600;
 }

@@ -845,24 +845,28 @@ function renderResults() {
     return;
   }
   matches.slice(0, 80).forEach(function (place) {
-    const item = make('li');
+    const item = make('li', 'map-result-item');
     const button = make('button', 'map-result-btn');
     button.type = 'button';
     button.setAttribute('aria-selected', place.id === state.placeId ? 'true' : 'false');
     button.appendChild(make('span', 'map-result-name', place.name));
     button.appendChild(make('span', 'map-result-meta', resultMeta(place)));
+    // The official link is a sibling of the button, never a child. An <a> inside
+    // a <button> is invalid markup: it appends "Official map" to the button's
+    // accessible name so the row is announced as a link, and it adds a second
+    // tab stop per row. Interactivity inside a button is not a styling problem.
+    button.addEventListener('click', function () {
+      selectPlace(place.id);
+    });
+    item.appendChild(button);
     const official = make('span', 'map-result-official');
     const link = make('a', null, 'Official map');
     link.href = place.officialMapUrl;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
+    link.setAttribute('aria-label', 'Official map for ' + place.name);
     official.appendChild(link);
-    button.appendChild(official);
-    button.addEventListener('click', function (event) {
-      if (event.target.closest('a')) return;
-      selectPlace(place.id);
-    });
-    item.appendChild(button);
+    item.appendChild(official);
     list.appendChild(item);
   });
   if (matches.length > 80) {
