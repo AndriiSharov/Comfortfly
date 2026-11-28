@@ -1,7 +1,8 @@
 import { createServer } from 'node:http';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, access } from 'node:fs/promises';
 import path from 'node:path';
 import { getFlights } from './src/flightSource.js';
+import { auditShell, formatProblems } from './src/routeCheck.js';
 
 const ROOT = import.meta.dirname;
 const PORT = Number(process.env.PORT || 4173);
@@ -11,8 +12,38 @@ const STATIC_FILES = {
   '/index.html': ['src/index.html', 'text/html; charset=utf-8'],
   '/app.js': ['src/app.js', 'text/javascript; charset=utf-8'],
   '/matcher.js': ['src/matcher.js', 'text/javascript; charset=utf-8'],
+  '/profile.js': ['src/profile.js', 'text/javascript; charset=utf-8'],
   '/styles.css': ['src/styles.css', 'text/css; charset=utf-8'],
 };
+
+/**
+ * Warn, at startup, if the shell asks for a file this process does not serve.
+ *
+ * A stale server is the failure this guards: `/profile.js` was added to the
+ * allowlist in the same commit that the shell started referencing it, so a
+ * server already running kept the old allowlist and returned 404. Because
+ * app.js reached it through a static import, the browser dropped the whole
+ * module: the departure board stayed empty and no button responded.
+ */
+async function auditStaticShell() {
+  const missing = new Set();
+  for (const [route, entry] of Object.entries(STATIC_FILES)) {
+    try {
+      await access(path.join(ROOT, entry[0]));
+    } catch {
+      missing.add(entry[0]);
+    }
+  }
+
+  const html = await readFile(path.join(ROOT, 'src', 'index.html'), 'utf8');
+  const problems = auditShell({
+    html,
+    routes: STATIC_FILES,
+    exists: (file) => !missing.has(file),
+  });
+
+  if (problems.length > 0) console.warn(formatProblems(problems));
+}
 
 async function loadAnswerCards() {
   const dir = path.join(ROOT, 'data', 'answers');
@@ -93,4 +124,7 @@ const server = createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`Ask the Airport running at http://localhost:${PORT}`);
+  auditStaticShell().catch((error) => {
+    console.warn(`startup audit could not run: ${error.message}`);
+  });
 });

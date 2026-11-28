@@ -692,3 +692,154 @@ generation. The launcher label stays "Ask AI" as requested, but the panel must s
 plainly that answers come from pre-written source-checked cards, that this is not
 generative AI, and that it declines rather than guesses. Visible without scrolling at
 320px. Not in a tooltip, not in a `title`, not behind `<details>`.
+---
+
+## H-013 - Round 5 demo departures migration (Agent 1 to Agents 2 and 3)
+
+**Branch:** `codex/frankfurt-integration` · **Base:** `89e6c1b`
+
+### What changed in the data layer
+
+Demo times are now **minute offsets from one frozen demo clock**, not absolute
+timestamps. `DEMO_CLOCK` is captured once when `src/flightSource.js` is first
+imported - once per server session - so a refresh returns the same times and the
+same ages for the whole session. This fixes **S-1**: with absolute timestamps every
+row crossed the 120-minute freshness limit and the whole board read "stale", which
+also destroyed the value of the one deliberately stale example.
+
+- `getFlights(mode, { now })` accepts an explicit reference clock. Tests pass a
+  **fixed** clock; production never does.
+- Offsets and the frozen clock apply to **demo and schedule data only**. A live feed
+  must use the real clock and the provider's own timestamps.
+- Times display in `Europe/Berlin`, and `scheduledDeparture` carries the **real
+  Berlin offset** (`+01:00` CET, `+02:00` CEST), so a stored instant reads locally.
+- Sorting is by **instant**, not by "minutes since local midnight" - the latter
+  wraps after-midnight rows to the top of the board.
+
+### Board size and contract
+
+**41 hand-written rows, 40 rendered** (one codeshare collapses onto its operating
+flight). Response adds `demoClock`, `clockStable`, `note`, `board` (alias of
+`flights`), `fixtures` (the 5 controlled `FX-*` examples) and `demoRowCount` (41).
+
+- `flights` - the whole board, pre-sorted. Render all of it.
+- `fixtures` - offer these in `#fixture-select`, not the whole board.
+- `count` - rows after collapsing; `demoRowCount` - rows written.
+
+Preserved: `FX-ON-TIME`, `FX-GATE-MISSING`, `FX-CANCELLED`, `FX-CONFLICT`,
+`FX-STALE`, and every id the tests and demo use. Added: `DEMO-01`...`DEMO-36`,
+including two `delayed` rows (`DEMO-06`, `DEMO-33`), a second unassigned gate
+(`DEMO-21`), a `status: "unknown"` row (`DEMO-26`) and the codeshare pair.
+
+**Ordinary demo rows are fresh.** Exactly one row is stale, on purpose (`FX-STALE`,
+300 minutes). `FX-CANCELLED` is deliberately **not** stale - a cancellation is news,
+and burying it under a staleness warning would hide the thing the passenger needs.
+
+### Still true, unchanged
+
+- **No authorised feed.** Provider evaluation only; **0 real FRA rows fetched**, no
+  credential, nothing purchased. Fraport's terms prohibit automated acquisition, so
+  their board stays a verification link. This change does **not** count as a live
+  feed integration.
+- The 502 outage contract is unchanged: no `flights` key, nothing invented.
+- `sourceMode` now honestly reports `demo` even when the request says
+  `mode=simulated`; the alias is input-only.
+- Answer cards, sources, uncertainty states and the "not generative AI" disclosure
+  are untouched.
+
+### Handed to Agent 2 (board UI, `src/app.js`)
+
+The board is now ~9 screens tall at 375px with no cap and no filter. Add:
+
+1. a capped default render (about 12-15 rows) with a real "Show all departures"
+   control, and
+2. a filter over flight number / destination / airline that searches **all** rows,
+   with the match count announced in `#live-region`.
+
+Keep the server order; filter, do not re-sort. Use `statusLabel` for the status word
+and `scheduledDepartureLocal` / `boarding` rather than reformatting in the browser.
+Do not paginate away the official board link or the `Flight data simulated` tag.
+The 4 remaining test failures (`V8`, `V12` x2, reduced motion) are still Agent 2's.
+
+### Handed to Agent 3 (tests, profile module)
+
+Add fixed-clock coverage for the demo contract: identical rows at an identical
+reference clock, the clock not advancing across refreshes in one session, row count
+in 30-50, sort order across local midnight for a winter and a summer clock, exactly
+one stale row, and `delay`/`unknown`/unassigned-gate states reachable. Agent 1 has
+already added these to `tests/server.test.js`; extend rather than duplicate.
+
+## H-014 - Round 7: the reported release blocker (Agent 1, for the record)
+
+The user reported: *no buttons respond and the departure board is empty*, to be
+treated as a blocker despite 111 passing tests. It was real.
+
+### What was reproduced, before any code changed
+
+Against a server whose allowlist predates `src/profile.js`:
+
+- **First console error:** `Failed to load resource: the server responded with a status of 404 (Not Found)`
+- **First failed request:** `GET /profile.js` -> `404`
+- Board: 0 rows. Topic count stuck on "Loading sourced topics...".
+- Five dispatched clicks (`#tab-services`, `#tab-help`, `#profile-button`,
+  `#chat-launcher`, `#ask-submit`) produced **zero state change**. One of them even
+  navigated to `?question=`, which is what a form does with no handler at all.
+
+### Root cause
+
+`server.js` holds its servable-file list in a module constant. A server started
+before the commit that added `src/profile.js` keeps the old list, so `/profile.js`
+404s. `app.js` imported that module with a **static** `import`. A failed static
+import means the whole entry module never executes, so no handler was attached and
+the board fetch never ran. Both symptoms, one 404.
+
+### Why the suite was green
+
+`tests/profile.test.js`, `tests/redesign.test.js` and `tests/visual.test.js` parse
+`server.js` **as text**. `tests/server.test.js` **spawns a fresh server**. A fresh
+process always has the current list. Nothing exercised a long-running process with a
+stale one - the only condition that reproduces this.
+
+### Fixed
+
+| Change | File |
+| --- | --- |
+| Dynamic import with `.catch(() => null)`; all optional calls guarded | `src/app.js` |
+| Profile button says the module did not load instead of doing nothing | `src/app.js` |
+| `reportBoardUnavailable()`: one honest board-failure path, keeps the official link, invents nothing | `src/app.js` |
+| Flights fetch inside `try/catch`; boot throws on a non-ok content request | `src/app.js` |
+| `auditShell()` / `formatProblems()`; audited at `listen()` with `console.warn` | `src/routeCheck.js` (new), `server.js` |
+| `<noscript>` route to the official Frankfurt board | `src/index.html` |
+| `[hidden] { display: none !important }` (R-4 regression from the visual rebuild) | `src/styles.css` |
+| 15 regression tests | `tests/startup.test.js` (new) |
+
+### Second defect, found by driving the failure path (R-4)
+
+With `/api/flights` forced to 502, the script hid the example picker via the `hidden`
+attribute, but `.fixture-picker { display: flex }` outranks the UA `[hidden]` rule, so
+an empty picker stayed on screen next to the error. This is a **regression**: the
+correct global rule existed in `689f0bf` and was dropped in `8ecbaa5`, which kept only
+a `.chat-panel[hidden]` special case.
+
+### Checks actually run
+
+- 126 tests, **126 pass, 0 fail, 0 skip, 0 todo**.
+- The two new `[hidden]` tests fail on an unmodified copy of `src/` and pass with the
+  fix. Likewise 7 of the original 12 startup tests fail on `b06206c`.
+- Real browser, desktop 1280x900 and mobile 375/320: tabs, Profile open -> focus ->
+  Back -> focus restored, chat open -> composer focus -> answer -> sources ->
+  Escape, search `EK 46` -> 1 row, clear -> 12 of 40, Show more -> 40 rows. No page
+  errors, no horizontal overflow at any width.
+- Forced 502 and forced network abort on `/api/flights`: explicit message, 2 visible
+  official links, 0 rows, picker and Show-more hidden, tabs still work.
+- `GET /routeCheck.js` returns 404 by design - it is server-side only and is
+  deliberately absent from the allowlist.
+
+### Not verified
+
+- **Visual approval.** No agent can view images in this environment. Screenshots
+  exist; nobody has looked at them. Pending a human.
+- Screen readers, real devices, 200% zoom, browsers other than bundled Chromium.
+- Which commit the user actually demoed. `b06206c` matches "111 passing tests"
+  exactly and the stale-server mechanism explains the symptom on it, but that is an
+  inference.

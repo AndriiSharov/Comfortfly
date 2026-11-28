@@ -17,6 +17,13 @@ node server.js
 
 Open `http://localhost:4173`.
 
+**Restart the server before you demo.** The server keeps its list of servable files
+in memory, so a server process left running from an earlier commit will 404 any file
+that has since been added - and if that file is imported by `app.js`, the page loads
+with dead buttons and an empty board. That is exactly the failure this round fixed
+and guarded. Check the terminal: the server prints a warning naming any route it
+cannot serve. If you see one, restart it.
+
 Have these two pages open in other tabs so you can prove the citations are real
 rather than decorative:
 
@@ -35,8 +42,17 @@ Both URLs appear in the app itself, so you can click through live.
 > design rule is: **when we are not sure, we say so and give you the official
 > route**."
 
-Point at the header. Note the two pills: **Static official sources** and **Flight
-data simulated**. Say plainly that flight data is simulated and why.
+Point at the header. Note the **Flight data simulated** tag directly above the
+departure board, and the **Frankfurt Airport · FRA** location line beside it. Say
+plainly that flight data is simulated and why.
+
+Also point at the board itself: **40 sample departures**, sorted by Frankfurt local
+time, with a status word on every row. Then say the part that matters:
+
+> "The times are generated from one clock that is frozen for this server session, so
+> a refresh shows the same board instead of drifting. That is a demo-honesty
+> decision, not a technical one: if the times advanced, every row would eventually
+> read 'stale' and the one deliberately stale example would stop meaning anything."
 
 ---
 
@@ -93,9 +109,10 @@ Land the point:
 Point at: status **Not available**, "This prototype cannot show a live flight
 status, gate or boarding time", and the official board link.
 
-Now use the **"Choose a simulated situation"** selector.
+Now use the **"Example flights"** selector under the board.
 
-- **GATE-MISSING:** gate and boarding read "Not available / not yet assigned".
+- **GATE-MISSING:** gate and boarding read "Not available / not yet assigned", and
+  the panel names the missing fields rather than claiming the record is complete.
   > "A blank gate is the single most misread state at an airport. It means the gate
   > is not assigned yet. It does not mean the flight is cancelled. The card says
   > that explicitly."
@@ -105,10 +122,17 @@ Now use the **"Choose a simulated situation"** selector.
   > disagreement, and refuses to choose. A confident wrong gate is worse than an
   > honest conflict."
 
-- **STALE:** the record is far older than the declared freshness limit.
+- **STALE:** this is the only row on the whole board that reads stale.
   > "The freshness limit is declared as 120 minutes, so it flags itself as possibly
-  > outdated and tells you how old the record is. Stale data that admits it is
-  > older is far more useful than stale data that pretends to be live."
+  > outdated and tells you how old the record is. Note that it is the *only* one -
+  > every other row is current. If the whole board said 'stale', the warning would
+  > be noise and you would stop reading it. Stale data that admits it is older is
+  > far more useful than stale data that pretends to be live."
+
+- **CANCELLED:** worth one sentence more than the others.
+  > "The cancelled flight is *not* flagged as stale, on purpose. A cancellation is
+  > news, not a stale record, and burying the cancellation under a freshness warning
+  > would hide the one thing the passenger actually needs to act on."
 
 Say the label out loud once: **every one of these is simulated demo data**.
 
@@ -198,10 +222,11 @@ demo more when the presenter volunteers the gaps.
 Do this **last**, because it is the most likely thing a judge will notice on their
 own and ask about. Getting in front of it is worth more than the feature.
 
-1. Point at the bottom-left launcher without clicking it. Note the label: it says
+1. Point at the bottom-right launcher without clicking it. Note the label: it says
    **"Ask AI"**.
-2. Click it. The panel slides in from the left. **Before touching anything else,
-   read the sentence under the title out loud:**
+2. Click it. The panel slides in from the right edge, above the launcher, about 70%
+   of the screen height. **Before touching anything else, read the sentence under
+   the title out loud:**
 
    > "Sourced answer matcher - not generative AI. Answers come from pre-written
    > cards checked against official sources. It will decline rather than guess."
@@ -221,11 +246,12 @@ own and ask about. Getting in front of it is worth more than the feature.
 
 ## Step 9 - The profile button (20 s)
 
-1. Click the circular **P** in the top-right. A small popover opens.
+1. Click the **Profile** button in the top-right. It opens as its own view, not a
+   menu.
 2. Read the first line: *"No sign-in. No account. Nothing you type here is stored or
    sent anywhere."* Then the list: airport, 11 sourced topics, the date the content
    was checked, and the flight-data mode (simulated).
-3. Press `Escape` - focus returns to the button.
+3. Press `Escape`, or use **Back** - focus returns to the button.
 
 > "This is deliberately not a profile menu. There is no account here, so 'My trips'
 > and 'Settings' would have been props. What it does instead is tell you the four
@@ -242,6 +268,7 @@ invent a user.
 | Symptom | Response |
 | --- | --- |
 | Port 4173 busy | `$env:PORT=4174; node server.js` |
+| **Page loads but nothing responds and the board is empty** | Classic stale server. Stop it and `node server.js` again. Check the console: a `404` for a `.js` file confirms it. The app now degrades instead of dying, but restarting is the real fix. |
 | Page loads but no answers | The API failed; reload. This is the designed decline path, not a crash. |
 | Fonts or layout look wrong | Browser zoom; check `http://localhost:4173` not a `file://` path |
 | A citation 404s | Say so and show the evidence ledger instead - do not improvise a claim |

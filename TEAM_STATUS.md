@@ -4,28 +4,41 @@ Owner: Agent 1. Updated: 2026-11-28.
 
 ## Where the project is
 
-**Stage: round 4 - full visual rebuild. Brief published; Agent 2 and Agent 3 can start.**
+**Stage: round 7 - release blocker found, reproduced and fixed. Release stays
+pending a human.**
 
-The redesign was integrated at `eacded3` (51/51 tests). The user then asked for a
-simpler passenger interface (wider layout, chat bottom-right at ~70vh, Profile as a
-separate view, a visible sample schedule). Agent 2 implemented that on
-`codex/layout-ui` (`c43ec78`) and Agent 3 reviewed it on `codex/layout-review`
-(`a3de229`). The user then **rejected the result**: it reads like a page of text
-with buttons, and neither a wider container nor a new palette fixes that.
+The user reported that in the running demo **no buttons responded and the departure
+board was empty**, to be treated as a blocker despite 111 passing tests. That was
+correct and the tests were not evidence to the contrary: the failure was real, and
+the suite could not have caught it.
 
-This round is therefore a **full visual rebuild**, not an adjustment. The binding
-specification is **`docs/VISUAL-BRIEF.md`**, which supersedes sections 3, 4.2, 5 and
-6 of `docs/DESIGN-BRIEF.md` and the whole of `docs/LAYOUT-BRIEF.md`. The honesty
-rules in `docs/DESIGN-BRIEF.md` still bind unchanged.
+## Root cause
 
-## Clean base
+`server.js` keeps its servable-file list in a module constant. A server process
+started **before** the commit that added `src/profile.js` keeps the old list in
+memory, so `GET /profile.js` returns **404**. `app.js` imported that module
+**statically**. An ES module whose static import fails never executes at all — so no
+event handler was ever attached *and* the board fetch never ran. One 404 caused both
+reported symptoms.
 
-Integration base is **`a647939`** (`main`). `codex/layout-ui` and
-`codex/layout-review` are **dropped, not merged**: `c43ec78` branched from
-`eacded3` before the layout brief existed, deletes that brief, reverts the status
-files, and removes the brand and the navigation entirely. The review branch's
-findings (`C-1`, `L-1`) are carried forward as requirements; none of its `src/**`
-is reused. See `docs/VISUAL-BRIEF.md` section 2.
+## Why 111 passing tests were green
+
+Three suites read `server.js` as **text**; `tests/server.test.js` **spawns a fresh
+server** from the same checkout. A fresh process always has the current list. Nothing
+observed a long-lived process whose list had gone stale, which is the only condition
+that reproduces the bug. The gap was the *shape* of the tests, not their number.
+
+## Fixed, on `codex/regression-fix` (off `b06206c`)
+
+| Fix | Where |
+| --- | --- |
+| Profile module loaded dynamically with graceful degradation | `src/app.js` |
+| One honest failure path for the board; keeps the official link, invents nothing | `src/app.js` |
+| Flights fetch wrapped so a dead server is survivable | `src/app.js` |
+| Startup route audit, warns naming the missing route and the remedy | `server.js`, `src/routeCheck.js` (new) |
+| `<noscript>` route to the official Frankfurt board | `src/index.html` |
+| `[hidden]` outranks component display rules (R-4 regression) | `src/styles.css` |
+| Regression guard, 15 tests | `tests/startup.test.js` (new) |
 
 ## Snapshot
 
@@ -35,69 +48,52 @@ is reused. See `docs/VISUAL-BRIEF.md` section 2.
 | Passenger scenario | At the airport under time pressure, needs a service or a flight answer |
 | Answer cards | 11 (7 verified, 3 uncertain, 1 unavailable by design) - unchanged |
 | Sources in inventory | 16, all read on 2026-11-28 |
-| Live flight data | None. Flight records are simulated and labelled as such. |
+| Live flight data | **None. No authorised feed, no credential, nothing purchased.** |
+| Demo flight board | 41 hand-written rows (40 rendered; one codeshare collapses), first 12 by default |
 | Answer mechanism | Deterministic keyword matcher over pre-written cards. **Not a generative model.** |
-| Automated tests | **51 passing, 0 failed, 0 skipped, 0 todo** on `a647939` (`node --test "tests/*.test.js"`) |
-| Integrated commits | `3d94edd`, `dd41ece`, `028e37d`, `fe2e804`, `bc55ddd`, `eacded3`, `a358326`, `a647939` |
-| This iteration | Brief published; visual UI and review branches not yet received |
+| Automated tests | **126 total: 126 pass, 0 fail, 0 skip, 0 todo** |
+| Real FRA rows fetched | **0** |
+| Integrated commit this round | `b06206c` (contains both `d420765` and `ff4118d`) |
+| Fix commit | `codex/regression-fix` on top of `b06206c` |
 
-## Branches for this iteration
+## Branches
 
 | Agent | Branch | Owns |
 | --- | --- | --- |
-| Agent 1 | `codex/visual-coordination` | `docs/**`, status files, `server.js`, `src/matcher.js`, `src/flightSource.js`, `data/**` |
-| Agent 2 | `codex/visual-ui` | `src/index.html`, `src/styles.css`, `src/app.js` |
-| Agent 3 | `codex/visual-review` | `tests/**` (additive only), `docs/VISUAL-REVIEW.md` |
+| Agent 1 | `codex/regression-fix` | `server.js`, `src/routeCheck.js`, `src/app.js` (fix sites only), `src/styles.css` (the `[hidden]` rule), `tests/startup.test.js`, docs |
+| Agent 2 | `codex/departures-ui` (`d420765`) | `src/index.html`, `src/styles.css`, `src/app.js` |
+| Agent 3 | `codex/profile-module` (`ff4118d`), `codex/profile-integration` (`b06206c`) | `src/profile.js`, `tests/**` |
 
-Finished branches that must not be reused: `codex/redesign-*`, `codex/layout-*`.
+`origin/main` is still `d7bc017` (round 4) and does **not** contain the board, the
+three tabs, or `src/profile.js`. The fix must land on top of `b06206c`, not on that
+`main`.
 
-## Why this round is structural, not cosmetic
+## Operational rule, now written down twice
 
-The previous two rounds changed colour, spacing and container width. The complaint
-was about **hierarchy**: nothing said where to look first. The rebuild borrows the
-departure-board reading order - time, flight, destination, gate, status, in tabular
-columns - because it is the one airport convention travellers already parse without
-instruction. The board must be the dominant element on first paint.
-
-## The honesty constraints that still shape this phase
-
-The launcher is labelled "Ask AI" because that is the requested product label, but
-`src/matcher.js` is a keyword scorer with no model, no network call and no
-generation. The disclosure must be readable without scrolling at 320px and must not
-be hidden in a tooltip, a `title`, or a collapsed element.
-
-The profile view must not imply an account, a sign-in, a saved booking or any
-stored personal data.
-
-Making the flight schedule the centrepiece makes the simulated label more important,
-not less. A schedule that reads as live is a worse defect than one that is hard to
-find.
+**Restart the server after changing `server.js` or anything under `src/`.** The
+allowlist lives in memory. `README.md` says it in Quick start, and the server prints a
+warning at startup when its own shell references something it does not serve.
 
 ## Blocker needing the user
 
-None. The brief is published; Agent 2 and Agent 3 can start.
+**Visual approval.** Image input is unavailable to Agent 1, and Agent 3 reported the
+same. Screenshots exist (`docs/departures-shots/`, `docs/visual-review-shots/`) but no
+agent has looked at them. Every visual claim here is a computed-style or geometry
+measurement. The interface needs a human to look at it.
 
-## What is left
-
-1. Receive `codex/visual-ui` and `codex/visual-review`, inspect branch history,
-   integrate UI first then review.
-2. Verify V1-V12 by measurement at 320/375/768/1280/1440, including the `C-1`
-   status-rule regression check.
-3. Deliver screenshots to the user and mark visual approval **pending** - no agent
-   on this team can view images.
-4. Update `docs/DEMO-SCRIPT.md`, `README.md` and `docs/PITCH.md` for the new
-   navigation and launcher position.
-5. Commit, push, verify by `git ls-remote` and a clean clone.
+Also still open: I never confirmed **which commit the user actually demoed**. `b06206c`
+is the best candidate - it matches "111 passing tests" exactly, and the stale-server
+mechanism explains the symptom on that commit without requiring any code defect in it.
+That is an inference, not a fact.
 
 ## Honest limitations
 
-- No live flight data. The schedule is simulated by design and labelled so.
+- No live flight data, no authorised access. The board is demo data and labelled so.
+- **0 real FRA departures were fetched.** See `docs/FLIGHT-DATA.md` §6.
 - Three of eleven cards rest on an archived Fraport page (F-003).
 - No real passenger testing has taken place and none is claimed.
-- **No agent has assessed the interface as an image.** Image input is unavailable
-  to Agent 1, and Agent 3 reported the same. Every visual claim in this project is
-  a computed-style, geometry or ASCII-raster measurement. The stated rules are
-  verified; the aesthetic result is not approved.
+- No screen-reader session, no real device, no 200% zoom, no second browser.
+- **No agent has assessed the interface as an image.**
 - The matcher is keyword-based and can be beaten by unusual phrasing, which is why
   declines are a feature.
 - Nothing is deployed. The application runs locally only.

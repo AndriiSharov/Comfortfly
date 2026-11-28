@@ -1,10 +1,11 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ask the Airport</title>
-  <meta name="description" content="Source-backed answers for Frankfurt Airport passengers. Static official sources, simulated flight data.">
+  <title>Comfortfly</title>
+  <meta name="description" content="Comfortfly: source-backed answers for Frankfurt Airport passengers. Departure board, airport services and help with disruption.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2310243A' fill-rule='evenodd' d='M3.5 26 L27.5 4 L29.5 3.2 L22 20 L24 20 L19 28 L3.5 28 Z M11.2 20.2 L16.8 20.2 L16.8 22.8 L11.2 22.8 Z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -12,95 +13,148 @@
 
   <header class="site-header">
     <div class="masthead">
-      <div class="masthead-title">
-        <span class="fra-mark" aria-hidden="true">FRA</span>
-        <h1>Ask the Airport</h1>
+      <div class="brand">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <path fill="currentColor" fill-rule="evenodd" d="M3.5 26 L27.5 4 L29.5 3.2 L22 20 L24 20 L19 28 L3.5 28 Z M11.2 20.2 L16.8 20.2 L16.8 22.8 L11.2 22.8 Z"/>
+        </svg>
+        <h1 class="wordmark">Comfortfly</h1>
       </div>
-      <div class="status-strip">
-        <p class="status-note">
-          <span class="dot" aria-hidden="true"></span>
-          Static official sources
-          <span class="dot" aria-hidden="true"></span>
-          Flight data simulated
-        </p>
-        <button id="profile-button" class="profile-button" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="profile-panel">
-          <span aria-hidden="true">P</span>
-          <span class="visually-hidden">About this session</span>
-        </button>
-      </div>
+      <nav class="tabs" aria-label="Sections">
+        <div id="tablist" class="tablist" role="tablist">
+          <button id="tab-departures" class="tab" role="tab" data-view="departures" aria-selected="true" aria-controls="view-departures">Departures</button>
+          <button id="tab-services" class="tab" role="tab" data-view="services" aria-selected="false" aria-controls="view-services" tabindex="-1">Services</button>
+          <button id="tab-help" class="tab" role="tab" data-view="help" aria-selected="false" aria-controls="view-help" tabindex="-1">Help</button>
+        </div>
+      </nav>
+      <button id="profile-button" class="profile-button" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="profile-panel">
+        <svg class="person" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm0 2c-3.3 0-8 1.7-8 5v2h16v-2c0-3.3-4.7-5-8-5Z"/></svg>
+        <span class="visually-hidden">Profile</span>
+      </button>
     </div>
-    <p class="orientation">Source-backed answers for passenger questions about Frankfurt Airport. Every answer names its sources and its verification status.</p>
   </header>
 
   <main id="main">
-    <section class="ask-region" aria-labelledby="ask-heading">
-      <h2 id="ask-heading" class="ask-heading">What do you need right now?</h2>
-      <p class="capability" id="topic-count" role="status">Loading sourced topics...</p>
-      <p class="capability">This prototype matches your question against pre-written cards checked on 2026-11-28 against official sources. It will decline rather than guess.</p>
-      <form id="ask-form" class="ask-row" autocomplete="off">
-        <label class="visually-hidden" for="question-input">Your question</label>
-        <input id="question-input" name="question" type="text" list="suggestions" placeholder="e.g. Where is the pharmacy in Terminal 1?">
-        <button id="ask-submit" type="submit">Ask</button>
-      </form>
-      <datalist id="suggestions"></datalist>
-      <div id="chips" class="chips" aria-label="Example questions"></div>
-    </section>
+    <p id="live-region" class="visually-hidden" aria-live="polite"></p>
 
-    <section class="answer-plane" aria-label="Answer">
-      <div id="live-region" aria-live="polite"></div>
-      <div id="result"></div>
-    </section>
-
-    <section id="flight-panel" class="flight-board" aria-labelledby="flight-heading" hidden>
-      <div class="board-head">
-        <h2 id="flight-heading">Flight board</h2>
-        <span class="board-tag">Flight data simulated</span>
-        <p id="sim-warning" class="board-warning" hidden></p>
-      </div>
-      <div id="fixture-picker">
-        <label for="fixture-select">Example flights</label>
-        <select id="fixture-select"></select>
-      </div>
-      <div id="flight-detail"></div>
-      <p><a id="official-board" href="https://www.frankfurt-airport.com/en/flights-and-transfer/departures.html">Open the official Fraport departures board</a></p>
-    </section>
-
-    <section class="coverage" aria-labelledby="coverage-heading">
-      <h2 id="coverage-heading" class="section-label">Coverage</h2>
-      <div class="coverage-cols">
-        <div>
-          <h3 class="coverage-title">Answered from sources</h3>
-          <ul id="supported-list" class="coverage-list"></ul>
+    <section id="view-departures" class="view" role="tabpanel" aria-labelledby="tab-departures" data-enter="true">
+      <div class="view-inner">
+        <div class="board-meta">
+          <p class="location-line">Frankfurt Airport &middot; FRA</p>
+          <p class="sim-tag">Flight data simulated</p>
+          <p id="board-source-line" class="board-source-line">Sample flights &middot; <a id="board-source-link" href="https://www.frankfurt-airport.com/en/flights-and-transfer/departures.html">Official Frankfurt departures</a></p>
         </div>
-        <div>
-          <h3 class="coverage-title">Not supported here</h3>
-          <ul id="unsupported-list" class="coverage-list"></ul>
+
+        <section id="flight-panel" class="flight-board" aria-labelledby="flight-heading">
+          <div class="board-head">
+            <h2 id="flight-heading">Departure board</h2>
+            <p id="sim-warning" class="board-warning" hidden></p>
+          </div>
+          <p class="board-link"><a id="official-board" href="https://www.frankfurt-airport.com/en/flights-and-transfer/departures.html">Official Frankfurt departures</a></p>
+          <div class="board-search">
+            <label class="board-search-label" for="board-search-input">Search flight, destination or airline</label>
+            <div class="board-search-row">
+              <input id="board-search-input" name="board-search" type="search" placeholder="e.g. LH 400, Vienna, Lufthansa" autocomplete="off">
+              <button id="board-search-clear" type="button" hidden>Clear search</button>
+            </div>
+          </div>
+          <div id="board-rows" class="board-grid" role="table" aria-label="Simulated departures">
+            <div class="board-header" role="row">
+              <span class="h-time" role="columnheader">Time</span>
+              <span class="h-flight" role="columnheader">Flight</span>
+              <span class="h-dest" role="columnheader">Destination</span>
+              <span class="h-gate" role="columnheader">Gate</span>
+              <span class="h-status" role="columnheader">Status</span>
+            </div>
+          </div>
+          <p class="board-note">Two gates in one row means simulated sources disagree. All rows are examples - check the official board for real flights.</p>
+          <p id="board-count" class="board-count" role="status" aria-live="polite"></p>
+          <button id="board-more" type="button" hidden>Show more departures</button>
+          <div class="board-tools">
+            <div id="fixture-picker" class="fixture-picker">
+              <label class="fixture-label" for="fixture-select">Example flights</label>
+              <select id="fixture-select"></select>
+            </div>
+            <div id="flight-detail"></div>
+          </div>
+        </section>
+
+        <section class="ask-region" aria-labelledby="ask-heading">
+          <h2 id="ask-heading">Ask about the airport</h2>
+          <p class="capability" id="topic-count" role="status">Loading sourced topics...</p>
+          <form id="ask-form" class="ask-row" autocomplete="off">
+            <label class="visually-hidden" for="question-input">Your question</label>
+            <input id="question-input" name="question" type="text" list="suggestions" placeholder="e.g. Where is the pharmacy in Terminal 1?">
+            <button id="ask-submit" type="submit">Ask</button>
+          </form>
+          <datalist id="suggestions"></datalist>
+          <div id="chips" class="chips" aria-label="Example questions"></div>
+          <div id="result"></div>
+        </section>
+      </div>
+    </section>
+
+    <section id="view-services" class="view" role="tabpanel" aria-labelledby="tab-services" hidden>
+      <div class="view-inner">
+        <div class="prose">
+          <h2 class="view-title">Airport services</h2>
+          <p class="view-lede">Pharmacy, first aid, accessibility, Wi-Fi and trains at Frankfurt Airport. Every answer names its official source.</p>
+          <div id="services-topics" class="chips" aria-label="Service questions"></div>
+          <form id="services-form" class="ask-row" autocomplete="off">
+            <label class="visually-hidden" for="services-question-input">Your question</label>
+            <input id="services-question-input" name="question" type="text" list="suggestions" placeholder="e.g. Is there free Wi-Fi?">
+            <button type="submit">Ask</button>
+          </form>
+          <div id="services-result" class="view-result"></div>
+          <div class="search-note">
+            <label for="services-search-input">Search service questions</label>
+            <input id="services-search-input" type="search" placeholder="e.g. Wi-Fi, assistance" autocomplete="off">
+          </div>
         </div>
       </div>
-      <p class="coverage-note">Every answer cites its sources in <span class="code">docs/EVIDENCE-LEDGER.md</span>, which records who published each fact, the exact page, and when it was checked.</p>
+    </section>
+
+    <section id="view-help" class="view" role="tabpanel" aria-labelledby="tab-help" hidden>
+      <div class="view-inner">
+        <div class="prose">
+          <h2 class="view-title">Help with disruption</h2>
+          <p class="view-lede">What to do when a flight is delayed or cancelled, and what airlines must conditionally provide under EU rules.</p>
+          <div id="help-topics" class="chips" aria-label="Disruption questions"></div>
+          <form id="help-form" class="ask-row" autocomplete="off">
+            <label class="visually-hidden" for="help-question-input">Your question</label>
+            <input id="help-question-input" name="question" type="text" list="suggestions" placeholder="e.g. My flight was cancelled, what do I do now?">
+            <button type="submit">Ask</button>
+          </form>
+          <div id="help-result" class="view-result"></div>
+          <div class="search-note">
+            <label for="help-search-input">Search help questions</label>
+            <input id="help-search-input" type="search" placeholder="e.g. cancelled, delayed" autocomplete="off">
+          </div>
+          <p class="coverage-pointer">Comfortfly answers questions about this airport from official sources. It does not book, change or cancel flights, and it cannot access a booking or an account. For anything it cannot answer, the answer says so and points to a staffed Service Point.</p>
+        </div>
+      </div>
     </section>
   </main>
 
+  <section id="profile-panel" class="profile-view" role="region" aria-label="Profile" tabindex="-1" hidden>
+    <div class="view-inner prose">
+      <button id="profile-back" class="back-button" type="button">Back</button>
+      <h2 class="view-title">Profile</h2>
+      <ul class="profile-list">
+        <li>Airport: Frankfurt Airport (FRA)</li>
+        <li>Content checked against sources: 2026-11-28</li>
+        <li>Flight data: simulated</li>
+      </ul>
+      <p class="profile-note">Answers come from a deterministic matcher over pre-written sourced cards - not a generative model. The full source record is kept in <span class="code">docs/EVIDENCE-LEDGER.md</span> in the project repository.</p>
+    </div>
+  </section>
+
   <footer class="site-footer">
-    <p>Ask the Airport &middot; Frankfurt Airport (FRA) prototype &middot; Challenge #6</p>
+    <p>Comfortfly &middot; Frankfurt Airport (FRA) prototype &middot; Challenge #6</p>
     <p>Answers cite official sources only. Flight data is simulated. Nothing here is stored or sent anywhere.</p>
   </footer>
 
-  <div id="profile-panel" class="profile-panel" role="dialog" aria-label="About this session" tabindex="-1" hidden>
-    <h2>This session</h2>
-    <p>No sign-in. No account. Nothing you type here is stored or sent anywhere.</p>
-    <ul class="profile-list">
-      <li>Airport: Frankfurt Airport (FRA)</li>
-      <li id="profile-topics">Sourced topics: loading...</li>
-      <li>Content checked against sources: 2026-11-28</li>
-      <li>Flight data: simulated</li>
-    </ul>
-    <p class="profile-note">Answers come from a deterministic matcher over pre-written sourced cards - not a generative model. The full source record is kept in <span class="code">docs/EVIDENCE-LEDGER.md</span> in the project repository.</p>
-  </div>
-
   <button id="chat-launcher" class="chat-launcher" type="button" aria-expanded="false" aria-controls="chat-panel">
     <span class="launcher-label">Ask AI</span>
-    <span class="launcher-chevron" aria-hidden="true">&rsaquo;</span>
   </button>
 
   <aside id="chat-panel" class="chat-panel" role="complementary" aria-label="Ask AI chat" hidden>
@@ -109,7 +163,7 @@
         <h2>Ask AI</h2>
         <button id="chat-close" class="chat-close" type="button">Close</button>
       </div>
-      <p class="chat-disclosure">Sourced answer matcher - not generative AI. Answers come from pre-written cards checked against official sources. It will decline rather than guess.</p>
+      <p class="chat-disclosure">Answers come from a deterministic matcher over pre-written, source-checked cards - not generative AI. It declines rather than guesses.</p>
     </div>
     <div id="chat-transcript" class="chat-transcript" aria-live="polite"></div>
     <form id="chat-form" class="chat-form" autocomplete="off">
@@ -119,6 +173,16 @@
     </form>
   </aside>
 
+  <noscript>
+    <p class="board-warning">
+      This prototype needs JavaScript for the departure board and the sourced answers.
+      The official Frankfurt departures board still works without it:
+      <a href="https://www.frankfurt-airport.com/en/flights-and-transfer/departures.html">Official Frankfurt departures</a>.
+    </p>
+  </noscript>
+
   <script type="module" src="/app.js"></script>
+  <!-- Loaded on its own so a failure here cannot take /app.js with it. -->
+  <script type="module" src="/profile.js"></script>
 </body>
 </html>

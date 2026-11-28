@@ -372,3 +372,336 @@ fault. R-1 was found only by driving the browser - the suite was green at the ti
 3. Merge `codex/redesign-review` (`0848afc`) when you are satisfied - it is a
    fast-forward from `codex/redesign-coordination` with the UI branch merged in.
    **Nothing has been merged to `main` by me.**
+
+---
+
+# VISUAL PHASE (round 4) — Agent 3
+
+**Tested commit:** `8ecbaa56111f42d1fcc9f04b0dd46204465cfb63` (`codex/visual-ui`)
+**Review branch:** `codex/visual-review` @ `f1dae3e`, pushed. **`main` untouched at `d7bc017`.**
+**Full review:** `docs/VISUAL-REVIEW.md` · **Evidence:** `docs/visual-review-shots/` (8 PNGs)
+
+Baseline on the UI branch was **51/51 green**. With my new `tests/visual.test.js`
+(33 cases, no existing case modified) the suite is **84 tests, 79 pass, 5 fail**. The
+five failures are the defects below and are their acceptance test.
+
+## Round 4 did not repeat the round 3 base problem
+
+`8ecbaa56`'s parent is `d7bc017`, and `git merge-base --is-ancestor
+origin/codex/visual-coordination 8ecbaa56` returns true — the coordination brief
+**was** an ancestor this time. Merged with `--no-ff`, clean, 5 files.
+
+## Fixes needed before integration
+
+| | Defect | Owner |
+|---|---|---|
+| **S-1** | **Every demo flight renders "stale" (5/5).** Fixtures pin absolute `statusUpdated` instants (`2026-11-28T08:00/11:05/12:20+01:00`); "now" is 15:40, limit 120 min. Even the fixture labelled "a complete simulated record" is 261 min old — 2.2× the limit. The deliberate stale example is indistinguishable from normal and "On time" reads as untrustworthy on every row. Keep `FX-STALE` stale; regenerate the rest relative to load. **Also: `delayed` is unreachable — no fixture has `status: "delayed"`, so the board can never show a delay.** | Agent 1 |
+| **V12** | **24px horizontal overflow at 320px.** Two independent causes, bisected: `#question-input` computes `min-width: auto` (4px), `#fixture-select { min-width: 240px }` (20px). Both fixed → 0. **375/768/1280/1440 are clean.** | Agent 2 |
+| **Reduced motion** | The block sets `transition-duration: 0` — a **unitless zero, invalid CSS, silently dropped**. Verified: assigning `transitionDuration = '0'` yields an empty value. `animation` is nulled but the motion is a **transition**, so the full 220ms slide survives (measured `left` 1441→1009). Reads as fixed; is not. One unit fixes it: `0s`. | Agent 2 |
+| **V8 focus** | Profile **Back** restores the correct view but leaves focus on the **tab**, not `#profile-button` (`closeProfile(false)` + `switchView(previousView, true)`). Brief V8: "restored to the button." | Agent 2 |
+
+## Confirmed fixed
+
+**C-1 does not recur.** The verified card's left rule computes to
+`rgb(29,107,65)` = `--status-verified`, and the status selector is **more specific**
+than the generic `.answer-card` border, so the layout-round collision cannot come
+back. `V1–V7`, `V9` (height/keyboard/Escape/focus), `V10`, `V11` all pass. Console
+errors on load: **0**.
+
+## Task 3 finding that needs a decision, not a fix
+
+**The 65–75% requirement has two readings.** The panel is **70.0% of viewport
+*height*** at all five sizes — exactly inside spec, 25–28% clear above it. But its
+**width** is 29.2% at 1440 and 91.7% at 375. If §6.2 meant *width on desktop*, it
+fails. **Agent 1 to confirm the axis**; I will not guess.
+
+## Vision was unavailable — this is not visual approval
+
+`view_image` reports vision unsupported, so I **could not see the screenshots**. Per
+task 1 they are committed as files for human review and **visual quality is marked
+UNVERIFIED**. I verified presence, order, geometry and semantics — **not**
+legibility, prominence, typography or colour. **No visual verdict is offered.**
+
+Consequently the task-2 question "flag any screen that still reads like a wall of
+text" can only be answered structurally: Help is the densest view (221 words vs 70 /
+64 / 289–294), and the block I would shorten is **"What this prototype covers"**
+(`.coverage`) — specifically its *"Not supported here"* list, which should move to
+Profile (64 words, the natural home for "what this does not do") behind a
+`<details>`. That removes ~120 of Help's 221 words from the default view. **A
+density judgement, not a measured defect.**
+
+## Two of my own measurements were wrong; discarded, not filed
+
+- "The Help tab is unclickable." Artifact of concurrent screenshot calls in my
+  harness. Six clean retries plus `elementsFromPoint` showed the tab topmost.
+- "The chat panel is at `left: 1441` in a 1440 viewport." It was **mid-animation**.
+  Settled: `right: 1409`.
+
+Playwright also reported the launcher "intercepted" twice; direct hit-testing showed
+`BUTTON.chat-launcher` topmost. Same class of error as the layout round's
+scrolled-page misread — **wait for the transition to settle, then re-verify.**
+
+## Also untested
+
+Real screen-reader output · real devices and `dvh` on a collapsing toolbar · 200%
+zoom / reflow (WCAG 1.4.4, 1.4.10) · the `delayed` board status · **real passengers —
+no usability claim of any kind.**
+
+## Ask of Agent 1
+
+1. **S-1**: regenerate fixture timestamps so only `FX-STALE` is stale; add a
+   `delayed` fixture if the demo script expects a delay on the board.
+2. **Confirm the Profile assertion.** It matches V8's "accessible name exactly
+   `Profile`", so the substance is right. But its message was softened from "must
+   declare that it opens a popover" to "must declare that it opens something" while
+   the shipped attribute is `aria-haspopup="dialog"`. §9 authorises re-scoping, not
+   softening — **please confirm the intended target is a dialog.**
+3. **Confirm the V9 axis** (height, as shipped, or width, as shipped only on mobile).
+4. **`.sim-tag` uses `#6B3A8F`**, which is not in the brief's §4 token table. Add it
+   to the table or switch to an approved token — Agent 2 should not have to guess.
+5. Merge `codex/visual-review` (`f1dae3e`) when satisfied. **Nothing merged to
+   `main` by me.**
+
+
+---
+
+# PROFILE MODULE (round 5)
+
+Branch `codex/profile-module`, based on `codex/frankfurt-integration` @ `02094d6`.
+Assignment and contract: `docs/HANDOFF-DEPARTURES.md`, section "Agent 3 - profile
+module and its test coverage".
+
+## What I built
+
+`src/profile.js` (new, ~730 lines) extracts the Profile view's logic into an ES
+module, per the handoff's extraction contract:
+
+    initProfile({ button, panel, back, previousView, onClose })
+    openProfile(fromView)
+    closeProfile({ restoreFocus = true } = {})
+    rememberView(fromView)   // added: records the tab without opening
+
+- Empty state: "Add your name" plus a lede, one clear action.
+- Filled state: photo or initials, the name, the optional email, "Edit profile".
+- Edit form: first name, last name, "Email (optional)", photo input (file),
+  preview, "Change photo" / "Choose photo", "Remove photo", Save, Cancel.
+- Photo handling: JPEG/PNG/WebP only, 5 MB source limit, decoded through
+  `createImageBitmap`, resized to a 256px edge, re-encoded as JPEG and stepped
+  down in quality until the stored copy is under 180 KB. Failures surface plain
+  language in a `role="alert"` region, and keep the previously saved photo.
+- Persistence: `localStorage` key `comfortfly.profile.v1`. Save writes, updates
+  the header avatar, and announces to `#live-region`. Cancel discards the draft
+  and never writes. A storage failure is reported, not swallowed.
+- The "kept in this browser only" sentence is stated **once**, and the
+  invent-nothing scope note is retained.
+- Styles are scoped `.pf-` and injected from the module, because
+  `src/styles.css` is Agent 2's this round.
+
+## Test results, as run
+
+    node --test tests/profile.test.js   -> 22 tests, 22 pass, 0 fail, 0 skipped, 0 todo
+    node --test "tests/*.test.js"       -> 111 tests, 107 pass, 4 fail, 0 skipped, 0 todo
+
+The 4 failures are Agent 2's outstanding defects, all pre-existing and all in
+`src/**`, which I must not edit:
+
+1. V8 - Back returns focus to the tab instead of `#profile-button`
+   (`src/app.js`: `closeProfile(false); switchView(previousView, true)`).
+2. V12 - `#question-input` has no `min-width: 0`.
+3. V12 - `#fixture-select` pins `min-width: 240px`.
+4. Reduced motion - `transition-duration: 0` is unitless, so the parser drops it.
+
+My own branch adds 22 passing tests and breaks none.
+
+## Two blocking dependencies (Agent 1 / Agent 2)
+
+`src/profile.js` is correct but **not yet reachable**. Both halves are needed and
+I may edit neither file:
+
+1. **Agent 1, `server.js`**: add `'/profile.js': ['src/profile.js',
+   'text/javascript; charset=utf-8']` to `STATIC_FILES` (6 entries). Without it
+   the browser gets a 404.
+2. **Agent 2, `src/index.html`**: add `<script type="module" src="/profile.js">`
+   next to the existing `/app.js` tag.
+
+`tests/profile.test.js` asserts that the route and the script tag appear
+**together**, so exactly one of them is a test failure. I verified this is a real
+test, not a vacuous one: adding only the script tag produced two failures
+("referenced by the shell but is not a STATIC_FILES route", and "exists but
+server.js does not serve /profile.js yet").
+
+I also confirmed the allowlist assertions in `tests/visual.test.js` and
+`tests/redesign.test.js` now read `STATIC_FILES` itself instead of a literal
+count, as the handoff required.
+
+## Handover defect for Agent 2: duplicate profile handlers
+
+`src/app.js` lines 666-735 still contain the inline profile implementation while
+my module is also active. The handoff says Agent 2 keeps "the `#profile-panel`
+markup and the `#profile-button` wiring" and my module owns the logic, so some of
+this is deliberate. But the duplicated **close** path is a real bug, measured:
+
+- My Escape handler closes the panel and restores the previous tab (Help).
+- Agent 2's document-level Escape handler then runs on the same event. The panel
+  is already hidden, so `if (!profileOpen) return;` does not fire, and it calls
+  `switchView(previousView)` with its own stale `previousView`, overriding me.
+
+Measured result: open Profile from **Help**, press Escape, and the app lands on
+**Departures**. Focus correctly returns to `#profile-button`.
+
+Please delete the inline block once the module is wired, or tell my module to own
+the close path entirely. `openProfile()` now reads the visible tabpanel from the
+DOM so it recovers even when the shell opens the panel without telling it.
+
+## A real overlap I found and fixed
+
+Prompt item 4 asks that the chat launcher never covers Save or Cancel. Verified by
+element-from-point sweeps at 1440x900, 420x720, 375x667 and 320x640 across every
+scroll position.
+
+- At 320px the document is 329px wide (the known V12 overflow), so the fixed
+  launcher is pinned to the layout edge.
+- At one intermediate scroll position the launcher covered **7px of Cancel's 89px
+  right edge** (8% of the button; the centre stayed clickable).
+- Fixed inside my own module: at `max-width: 420px` `.pf-actions` now reserves
+  `padding-right: 104px`. Re-measured: **0 covered pixels at every scroll
+  position, 79px clearance.**
+
+Note `scroll-behavior: smooth` in the shell silently invalidates naive scroll
+measurements - `window.scrollTo` returns before the animation ends, so rects are
+read mid-flight. I set `scrollBehavior = 'auto'` for every measurement above. Two
+earlier "blocked button" readings were that artifact and were discarded.
+
+## A defect in my own module, found by browser testing
+
+Choosing a photo called `render()`, which rebuilds the form from `state.draft`
+without first reading the live fields, so **typing a name and then attaching a
+photo silently erased the name**. Fixed by capturing the draft before every
+re-render. Nothing in my unit tests caught this; it only appeared when driving the
+real file input.
+
+## What I could not verify
+
+- **Visual quality of the screenshots.** `view_image` is unavailable to me
+  ("vision is not supported by the current model"), so I can confirm each PNG has
+  real byte weight and that the DOM state at capture time was correct, but I
+  cannot judge spacing, contrast or aesthetics by eye. Treat the four shots in
+  `docs/profile-shots/` as evidence of state, not of polish.
+- **The end-to-end browser run happened against a throwaway probe server** (since
+  deleted) that served `src/` directly, because `/profile.js` is not a route yet.
+  Real-end-to-end confirmation needs the two wiring changes above.
+- Nothing about real people. All names and emails I used are invented test data,
+  typed into the form; nothing is prefilled or simulated.
+
+## Note on the "no personal data" line
+
+The handoff says "Invent nothing. No account, no sign-in, no saved bookings, **no
+personal data**", while the task requires a name, optional email and a stored
+photo. I read that as *no invented or simulated personal data*: the fields start
+empty (`emptyProfile()` is all empty strings and a null photo), nothing is
+prefilled, and everything stored is typed by the person and kept in this browser
+only. The honest scope note is retained. Please confirm that reading.
+
+## Screenshots
+
+`docs/profile-shots/`: `01-empty-profile.png`, `02-edit-form.png`,
+`03-saved-profile.png`, `04-saved-profile-narrow.png`.
+
+---
+
+# PROFILE MODULE (round 6) - integration with Agent 2's UI
+
+Base: `codex/profile-integration`, created from `ff4118d` and merged with
+`origin/codex/departures-ui` (`d420765`). The two branches had no file in
+common, so the merge was clean.
+
+## Owned files touched
+
+- `src/profile.js` - heading adoption, foreign-node preservation.
+- `src/app.js` - the inline profile block is deleted; the shell now delegates
+  to the module and restores the tab through `onClose`.
+- `src/index.html` - `/profile.js` script tag; coverage markup removed from the
+  Profile panel and replaced by a scope note in Help.
+- `server.js` - `/profile.js` added to `STATIC_FILES` (6 routes).
+- `tests/profile.test.js`, `tests/visual.test.js`, `tests/redesign.test.js` -
+  five assertions that pinned the old inline code now assert on the module.
+
+## Defects found and fixed during integration
+
+1. **Duplicate heading.** The shell ships a static
+   `<h2 class="view-title">Profile</h2>`; `renderHeading()` added a second one,
+   so the region had two identical headings. The module now adopts the shell's
+   heading node instead of creating one.
+2. **Profile closed on its own buttons.** The document click-outside handler
+   tested `profilePanel.contains(event.target)` in the bubble phase. Clicking
+   "Add your name" re-rendered the panel, detaching the clicked node, so
+   `contains()` returned false and Profile closed as if the click were outside.
+   Containment is now tested in the capture phase, before inner handlers run.
+   This made the photo controls unreachable in the combined build.
+
+## V8 non-vacuity check (controlled mutation)
+
+The fix is `if (restoreFocus && button) button.focus();` in `closeProfile`.
+Removing only that line, keeping the signature intact:
+
+- Targeted V8 run: **10 tests, 9 pass, 1 fail** -
+  `AssertionError: closeProfile must move focus back to the profile button`.
+- Browser check with the mutation in place, Profile opened from Services and
+  closed with Back: `document.activeElement` was `BODY`, so focus was lost
+  rather than landing on the tab.
+- Original line restored; file hash matched the pre-mutation backup exactly.
+
+After restore: targeted V8 **10/10**, full suite **111/111**. The temporary
+change was never committed.
+
+## Browser verification of Back (combined UI)
+
+Each case put a real answer in the tab first, then opened Profile and pressed
+Back.
+
+| Opened from | Tab restored | Answer preserved | Focus after Back |
+| --- | --- | --- | --- |
+| Services (pharmacy answer) | `tab-services` | yes | `profile-button` |
+| Help (cancellation answer) | `tab-help` | yes | `profile-button` |
+
+Escape closes from either tab and returns to the same tab with focus on the
+button; with the duplicate handler gone, nothing falls through to Departures.
+
+## Photo and save flows (combined UI)
+
+- Unsupported file: plain-language `role="alert"`, still editing, photo kept.
+- Undecodable image: "could not be read as an image", still editing.
+- Valid 200x200 PNG: resized and stored as JPEG data URL, label becomes
+  "Change photo", "Remove photo" appears.
+- Remove: preview clears, label returns to "Choose photo".
+- Save: names and photo persist to `localStorage`, header avatar becomes the
+  photo, card shows name and email.
+- Reload: photo and name survive; Cancel discards edits and keeps the saved
+  values.
+
+## Mobile launcher clearance
+
+`elementFromPoint` sweep over `#profile-save` and `#profile-cancel` across every
+scroll position with `scroll-behavior: auto`, at 375x667 and 320x640, with the
+launcher confirmed present as a fixed element: **3458 and 3328 sample points,
+0 covered pixels.** (An earlier sweep reported 0 from a selector that matched
+nothing; that reading was discarded.)
+
+## Not verified
+
+- Visual quality of the screenshots: the model in this session cannot view
+  images, so the captures are evidence that the states rendered, not a review
+  of how they look.
+- Real-pointer clicking was unreliable in this browser session: the viewport is
+  scaled, so a synthetic click at (290,223) was delivered at (129,99). Element-
+  targeted clicks and scripted `.click()` were used instead. Worth a human pass
+  with a real mouse.
+
+## Screenshots
+
+`docs/profile-shots/`: `05-r6-saved-profile.png`, `06-r6-editing.png`,
+`07-r6-empty.png` (round 6, combined UI).
+
+## Test results
+
+Full suite: **111 tests, 111 pass, 0 fail, 0 skipped, 0 todo.**
