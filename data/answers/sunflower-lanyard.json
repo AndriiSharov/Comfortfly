@@ -3,20 +3,18 @@
   "intent": "hidden-disability",
   "question": "I have a hidden disability or health condition. Is there discreet support at the airport?",
   "answer": "Yes. Frankfurt Airport takes part in the **Hidden Disabilities Sunflower Program from 1 January 2026**. You can pick up a **free Sunflower lanyard** at the airport and wear it voluntarily. The green lanyard discreetly signals that you may need a little more time or assistance.",
-  "nextStep": "Collect a free lanyard on the day at a Service Point or at the FraCareServices Mobility Service desk. The Service Point in Terminal 1, Area B, Level 2 is open daily 06:00-22:00. Wearing it is voluntary and you decide whether to use it.",
+  "nextStep": "Collect a free lanyard on the day at a Service Point or at FraCareServices Mobility Service. The Service Point in Terminal 1, Area B, Level 2 is open daily 06:00-22:00. Wearing it is voluntary and you decide whether to use it.",
   "informationStatus": "verified",
   "statusDetail": "Program start date, the free lanyard and the pick-up points come from Fraport's Sunflower page, last modified 2026-06-11. The page-visible start date of 1 January 2026 is in the past relative to the check date, so the programme is described as running.",
   "variants": [
     {
       "label": "Terminal 1",
-      "detail": "Service Point (Departure B) and FraCareServices Mobility Service.",
-      "location": { "terminal": "Terminal 1", "area": "Area B", "level": "Level 2" },
+      "detail": "Service Point (Departure B) and FraCareServices Mobility Service. The Service Point itself is in Area B, Level 2, open daily 06:00-22:00.",
       "recommended": true
     },
     {
       "label": "Terminal 3",
-      "detail": "Service Point and FraCareServices Mobility Service.",
-      "location": { "terminal": "Terminal 3", "area": "Area J", "level": "Level 3" }
+      "detail": "Service Point and FraCareServices Mobility Service."
     }
   ],
   "conditions": [

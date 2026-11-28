@@ -3,24 +3,36 @@
   "intent": "pharmacy",
   "question": "Where can I find a pharmacy at Frankfurt Airport, and when is it open?",
   "answer": "There are **three Metropolitan Pharmacy outlets**. Two are inside Terminal 1 and one is in The Squaire, the office building at the long-distance rail station. They have **different opening hours**, so which one you want depends on where you are and what time it is.",
-  "nextStep": "Compare the clock with the hours listed above and walk to the outlet that is open. If none of them is open, call the airport first-aid line on +49 69 690-44444 (24h) or ask at the nearest Service Point.",
+  "nextStep": "Compare the clock with the hours listed above and walk to the outlet that is open. If none of them is open, ask at the nearest Service Point (Terminal 1, Area B, Level 2, daily 06:00-22:00), or call 112 in an emergency.",
   "informationStatus": "verified",
   "statusDetail": "Locations and hours are transcribed from the three current Fraport location pages, each last modified 2026-10-23. Hours were checked on 2026-11-28 and are regular weekly hours, not a live open/closed status. The Fraport location pages do not say which side of passport control each outlet sits on, so this prototype does not claim it.",
   "variants": [
     {
       "label": "Terminal 1, Area Z, Level 3",
       "detail": "Open daily 06:30-21:30. Phone +49 69 69525721.",
-      "location": { "terminal": "Terminal 1", "area": "Area Z", "level": "Level 3" }
+      "location": {
+        "terminal": "Terminal 1",
+        "area": "Area Z",
+        "level": "Level 3"
+      }
     },
     {
       "label": "Terminal 1, Area B, Level 2",
       "detail": "Open daily 07:00-19:30. Phone +49 69 6958070.",
-      "location": { "terminal": "Terminal 1", "area": "Area B", "level": "Level 2" }
+      "location": {
+        "terminal": "Terminal 1",
+        "area": "Area B",
+        "level": "Level 2"
+      }
     },
     {
       "label": "The Squaire (long-distance rail station building)",
       "detail": "Mon-Fri 07:00-20:30, Sat 09:00-18:00, Sun 07:00-20:30. Phone +49 69 64357995. Outside the terminals.",
-      "location": { "terminal": "The Squaire", "area": "Long-distance rail station", "level": "Office building" }
+      "location": {
+        "terminal": "The Squaire",
+        "area": "Long-distance rail station",
+        "level": "Office building"
+      }
     }
   ],
   "conditions": [
@@ -52,6 +64,15 @@
       "title": "Metropolitan Pharmacy - The Squaire",
       "publisher": "Fraport AG",
       "url": "https://www.frankfurt-airport.com/en/locations/m/metropolitan-pharmacy-apotheke/metropolitan-pharmacy-apotheke-2.html",
+      "dateChecked": "2026-11-28",
+      "sourceUpdated": "2026-10-23",
+      "sourceUpdatedBasis": "sitemap-lastmod"
+    },
+    {
+      "id": "fra-service-point",
+      "title": "Service Point, Terminal 1, Area B, Level 2",
+      "publisher": "Fraport AG",
+      "url": "https://www.frankfurt-airport.com/en/locations/i/informationsschalter/service-point-t1.html",
       "dateChecked": "2026-11-28",
       "sourceUpdated": "2026-10-23",
       "sourceUpdatedBasis": "sitemap-lastmod"

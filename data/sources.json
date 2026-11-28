@@ -80,6 +80,21 @@
       ]
     },
     {
+      "id": "fra-med-devices",
+      "title": "Medical Devices",
+      "publisher": "Fraport AG",
+      "url": "https://www.frankfurt-airport.com/en/travel-planning/special-needs/medical-devices.html",
+      "dateChecked": "2026-11-28",
+      "sourceUpdated": "2026-03-02",
+      "sourceUpdatedBasis": "sitemap-lastmod",
+      "claims": [
+        "Medical devices and aids are transported free of charge if you present a letter from a physician confirming that you require them",
+        "Special medical baggage such as ventilators, inhalers, walking aids, CPAP and dialysis machines travels free with a medical certificate",
+        "One piece per passenger, maximum 23 kg, not counted in the free baggage allowance",
+        "Special medical baggage must be registered with the airline in writing"
+      ]
+    },
+    {
       "id": "fra-fracare",
       "title": "FraCareServices Assistance Service",
       "publisher": "Fraport AG",

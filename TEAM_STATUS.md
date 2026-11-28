@@ -4,13 +4,13 @@ Owner: Agent 1. Updated: 2026-11-28.
 
 ## Where the project is
 
-**Stage: working reference prototype complete and tested; waiting for Agent 2
-research review and Agent 3 implementation review.**
+**Stage: integration complete, full test sweep passed, awaiting authenticated push.**
 
-The coordinator built a complete, running prototype against verified primary
-sources so that the team has something demonstrable regardless of how the other
-two workstreams land. That is a reference implementation, not a substitute for
-Agent 2's verification and Agent 3's engineering.
+Agent 2's research branch and Agent 3's prototype branch are both merged into
+`main`. All findings were adjudicated: two were real defects in the coordinator's
+own content and are fixed, one was adopted, two were reviewed and accepted as-is,
+and one of Agent 3's five claims could not be reproduced and is recorded as
+unconfirmed rather than accepted on assertion.
 
 ## Snapshot
 
@@ -19,39 +19,35 @@ Agent 2's verification and Agent 3's engineering.
 | Airport chosen | Frankfurt Airport (FRA), Fraport AG |
 | Passenger scenario | Delayed/cancelled flight, already at the airport, needs a service and knows their rights |
 | Answer cards | 11 (7 verified, 3 uncertain, 1 unavailable by design) |
-| Sources in inventory | 15, all opened and read on 2026-11-28 |
+| Sources in inventory | 16, all opened and read on 2026-11-28; all 16 URLs re-requested and HTTP 200 |
 | Live flight data | None available. Flight cards are simulated and labelled as such. |
-| Automated tests | 29 passing (`npm test`) |
-| Manual browser checks | Pharmacy, flight status, all five flight fixtures, ambiguity, unsupported, no-match, source outage, keyboard-only, 375 px and 1280 px |
-| Repository state | Local repo ready; **cannot push - no GitHub credentials in this environment** |
+| Automated tests | 32 passing (`npm test`) |
+| Manual browser checks | 22, all passing: pharmacy, flight status, unknown flight, all five flight fixtures, ambiguity, unsupported, no-match, source outage, status-border regression, keyboard-only, 375 / 768 / 1280 px |
+| Integrated commits | `3d94edd` (research), `dd41ece` (prototype) - no conflicts |
+| Repository state | Local `main` ahead of `origin/main` by 6 commits; **cannot push - no GitHub credentials in this environment** |
 
 ## Blocker needing the user
 
-The shared repository `https://github.com/AndriiSharov/Comfortfly.git` is empty
-(no branches, no commits), and this environment has no GitHub credentials, so
-`git push` fails with `Invalid username or token`. Everything is committed-ready
-locally; see `HANDOFFS.md` section "Publishing".
+The repository `https://github.com/AndriiSharov/Comfortfly.git` exists and both agent
+branches are pushed to it, but this environment has no GitHub credentials, so
+`git push` fails with `Invalid username or token`. Everything is committed locally on
+`main`. The user needs to run one authenticated push:
 
-## What Agent 2 should do next
+```bash
+git push origin main
+```
 
-Review `data/sources.json` and `data/answers/*.json` claim by claim. Specifically:
+## What is left for the team
 
-1. Confirm or challenge the three `uncertain` cards (lost boarding pass, first aid,
-   Wi-Fi) - is there a current Fraport page that replaces the archived one?
-2. Confirm the two rights cards against the European Commission page, and say
-   whether the 3 000 km / 3 500 km compensation-band discrepancy is worth flagging
-   more loudly.
-3. Look for a current, non-archived source for the first-aid and clinic numbers.
+Nothing blocks a demo. If there is time after the push:
 
-## What Agent 3 should do next
-
-Review the implementation. Specifically:
-
-1. Reproduce `npm test` and confirm 29/29.
-2. Assess the deterministic matcher (`src/matcher.js`) - is a keyword matcher the
-   right call, or is there a lower-risk routing approach?
-3. Confirm the simulated-flight guardrails are tight enough for the judges.
-4. Propose concrete changes on `codex/prototype` rather than editing `src/` on main.
+1. Someone with browser access to EUR-Lex could check Regulation 261/2004 text
+   directly (CELEX 32004R0261) and settle the 3,000 / 3,500 km band question that
+   Agent 2 raised as F-003. Automated retrieval is blocked, so it needs a human.
+2. The three `uncertain` cards still rest on Fraport's archived page. A current
+   replacement would raise them to `verified`.
+3. The reduced-mobility parking source (F-004) remains verified but unused. Wiring a
+   twelfth card to it is the cheapest way to add passenger value.
 
 ## Honest limitations
 
@@ -62,3 +58,5 @@ Review the implementation. Specifically:
   project.
 - The matcher is keyword-based. It can be beaten by unusual phrasing; that is why
   declines are treated as a feature, not an error.
+- Agent 3's reported Node test-glob failure (D-4) was not reproducible on Node
+  v26.13.1. The change is harmless and kept, but it is unproven here.

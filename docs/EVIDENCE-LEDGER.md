@@ -31,6 +31,7 @@ UI location: the "Pharmacy / medication" answer card.
 | Terminal 1, Area Z, Level 3. Daily 06:30-21:30. +49 69 69525721. | Fraport, [Metropolitan Pharmacy - Area Z](https://www.frankfurt-airport.com/en/locations/m/metropolitan-pharmacy-apotheke/metropolitan-pharmacy.html) | 2026-10-23 |
 | Terminal 1, Area B, Level 2. Daily 07:00-19:30. +49 69 6958070. | Fraport, [Metropolitan Pharmacy - Area B](https://www.frankfurt-airport.com/en/locations/m/metropolitan-pharmacy-apotheke/metropolitan-pharmacy-apotheke-1.html) | 2026-10-23 |
 | The Squaire. Mon-Fri 07:00-20:30, Sat 09:00-18:00, Sun 07:00-20:30. +49 69 64357995. | Fraport, [Metropolitan Pharmacy - The Squaire](https://www.frankfurt-airport.com/en/locations/m/metropolitan-pharmacy-apotheke/metropolitan-pharmacy-apotheke-2.html) | 2026-10-23 |
+| **Next step fallback:** if no outlet is open, ask at the Service Point (Terminal 1, Area B, Level 2, daily 06:00-22:00), or call 112 in an emergency. | Fraport, [Service Point T1](https://www.frankfurt-airport.com/en/locations/i/informationsschalter/service-point-t1.html); European Commission, [112](https://digital-strategy.ec.europa.eu/en/policies/112) | 2026-10-23; unknown |
 
 **Conditions and limits shown to the passenger:**
 
@@ -44,6 +45,12 @@ UI location: the "Pharmacy / medication" answer card.
 
 **Why `verified`:** three current pages, each independently fetched and read, and
 each hour figure and phone number transcribed from the page body.
+
+**Correction history:** the next step previously read "ask the first-aid desk on
++49 69 690-44444 (24h)". No source states 24-hour availability for that number, and
+the number itself comes from an archived page. The hours claim was removed; the
+Service Point hours that replaced it are taken from the Service Point page and that
+page is now listed as a source on the card.
 
 **Residual risk:** opening hours change seasonally and the pages are not
 status-aware. A page updated 2026-10-23 does not tell you whether the outlet is open
@@ -62,16 +69,22 @@ UI location: the "Accessibility assistance" answer card.
 | FraCareServices provides assistance on departure, arrival and during transfers. | Fraport, [FraCareServices Assistance Service](https://www.frankfurt-airport.com/en/locations/r/rufsaeule-fuer-betreuung_55d48900345d2/fracareservices-betreuungsservice.html) | 2026-11-25 |
 | FraCareServices location: Terminal 3, Area J, Level 3. Email fracares@fraport.de. | Same page | 2026-11-25 |
 | Staffed Service Point: Terminal 1, Area B, Level 2, daily 06:00-22:00. | Fraport, [Service Point T1](https://www.frankfurt-airport.com/en/locations/i/informationsschalter/service-point-t1.html) | 2026-10-23 |
+| Medical devices and aids travel free of charge with a doctor's letter; one piece of max. 23 kg, registered with the airline in writing, not counted in the free allowance. | Fraport, [Medical Devices](https://www.frankfurt-airport.com/en/travel-planning/special-needs/medical-devices.html) | 2026-03-02 |
 
 **Conditions and limits shown to the passenger:**
 
 - The 48-hour rule applies to assistance arranged through the airline. A same-day
   request is not guaranteed to be met.
+- Free carriage of medical aids requires a doctor's letter, must be registered with
+  the airline in writing, is limited to one piece of max. 23 kg and does not count
+  towards the free baggage allowance.
 - Fraport's archived overview page still lists Help Points in Terminal 2, but
   Terminal 2's airlines moved to Terminal 3, so that list is treated as outdated.
 
 **Why `verified`:** two current pages state the booking rule explicitly, and the
-address of FraCareServices is on a page updated four days before this check.
+address of FraCareServices is on a page updated four days before this check. The
+free-carriage rule is stated on the Special Needs page and repeated independently on
+the current Medical Devices page, so it has two current sources rather than one.
 
 **Residual risk:** the card does not claim assistance is guaranteed for a same-day
 request, because no source says it is.
@@ -88,9 +101,16 @@ UI location: the "Hidden disability / Sunflower lanyard" answer card.
 | Lanyards are free and voluntary. | Same page | 2026-06-11 |
 | Terminal 1 pick-up: Service Point (Departure B), FraCareServices Mobility Service. | Same page | 2026-06-11 |
 | Terminal 3 pick-up: Service Point, FraCareServices Mobility Service. | Same page | 2026-06-11 |
+| The Service Point itself is Terminal 1, Area B, Level 2, daily 06:00-22:00. | Fraport, [Service Point T1](https://www.frankfurt-airport.com/en/locations/i/informationsschalter/service-point-t1.html) | 2026-10-23 |
 
 **Why `verified`:** a current Fraport page states the start date, the cost, and the
 pick-up points.
+
+**Correction history:** the Terminal 1 variant previously carried an `area: "Area B",
+level: "Level 2"` location for the pick-up points as a set. The Sunflower page names
+the desks without any area or level, and FraCareServices publishes no Terminal 1
+location at all (its listed location is Terminal 3, Area J, Level 3). The area and
+level are now stated only for the Service Point, which does publish them.
 
 **Residual risk:** the page was last modified 2026-06-11, so it confirms the
 programme was running as of that date. Whether lanyards are in stock at a given
@@ -279,7 +299,7 @@ staffed Service Point as the next step.
 
 ## 13. Source inventory cross-check
 
-`data/sources.json` holds 15 sources. An automated test in `tests/content.test.js`
+`data/sources.json` holds 16 sources. An automated test in `tests/content.test.js`
 enforces, on every run:
 
 - every card's `sources[]` id exists in the inventory;
@@ -289,3 +309,25 @@ enforces, on every run:
 - a missing update date is declared `unknown` rather than left ambiguous.
 
 Last audit: **all 11 cards resolve to inventory entries, no missing ids, no drift.**
+All 16 cited URLs were re-requested on 2026-11-28 and returned HTTP 200.
+
+## 14. Independent review
+
+Agent 2 audited this ledger independently against the live pages and confirmed all
+21 claims, including all 12 Fraport `lastmod` dates via the publisher's own
+`en.sitemap.xml`. Its findings F-001 (an unsourced "(24h)" in the pharmacy next
+step) and F-002 (an unpublished Area/Level on the Sunflower Terminal 1 row) were
+both correct and are both fixed above. Finding F-005 led to the Medical Devices page
+being added as a second current source for the accessibility card.
+
+Findings F-003 and F-004 were reviewed and accepted as-is:
+
+- **F-003** - the European Commission's own page states 1,500-3,000 km in its
+  delay-care list but 1,500-3,500 km in its compensation tables. The card already
+  discloses this and tells the passenger to treat borderline distances as uncertain,
+  which is the correct handling. EUR-Lex blocks automated retrieval, so the
+  underlying regulation text could not be checked from this environment and is not
+  cited.
+- **F-004** - the reduced-mobility parking page is verified but no intent consumes
+  it. It stays in the inventory as unused, documented material rather than being
+  silently dropped.

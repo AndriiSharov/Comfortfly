@@ -94,7 +94,87 @@ severity as a broken link.
 
 `npm test` reports **30 passed, 0 failed**, covering the answer contract, source
 dates, http/authoritative-host rules, rights conditionality, matcher behaviour,
-and the server's outage contract.
+and the server's outage contract. (Superseded by H-007: the integrated suite is now
+32 tests.)
+
+---
+
+## H-007 - 2026-11-28 - Coordinator - Research and prototype branches integrated
+
+**Branches integrated.** Both branches were forked from `main` at `64f16e4` and had
+**zero file overlap**, so neither agent's work was at risk.
+
+| Branch | Tip commit | Merged as | Content |
+| --- | --- | --- | --- |
+| `codex/research` | `b3c0bca` | `3d94edd` (`--no-ff`) | `research/fra-evidence-ledger.md`, `research/passenger-guidance.md`, Agent 2 status |
+| `codex/prototype` | `5e50cd8` | `dd41ece` (`--no-ff`) | Flight-number routing, `dataset` expansion, focus handling, test script, 2 regression tests |
+
+No conflicts. No commits were discarded, reset or force-pushed.
+
+**Verdicts on Agent 3's five claimed defects (D-1 to D-5):**
+
+| ID | Verdict |
+| --- | --- |
+| D-1 bare flight number matched nothing | **Confirmed.** `LH400` fell through to a decline. Fixed; now reaches flight status without displacing a topical match. |
+| D-2 answer cards had no status border | **Confirmed, and serious.** `h()` passed a `dataset` object to `setAttribute`, coercing it to `"[object Object]"`, so `data-status` was never set and every card rendered with the *verified* border. The interface was mislabelling evidence quality. Root cause traced to the initial commit `689f0bf`. Fixed and re-verified in the browser. |
+| D-3 focus not moved to the answer | **Confirmed.** Fixed with `tabindex="-1"` plus blur cleanup; keyboard journey re-tested. |
+| D-4 test glob failed | **Not reproducible here** on Node v26.13.1 - both `node --test tests/` and the glob form pass. The glob change is harmless and is kept, but it is recorded as unconfirmed rather than accepted on assertion. |
+| D-5 flight boost ordering | **Accepted.** Alphabetical tiebreak added; determinism test still passes. |
+
+**Verdicts on Agent 2's findings:**
+
+| ID | Verdict |
+| --- | --- |
+| F-001 pharmacy next step claimed a 24h line | **Confirmed defect, mine.** No source states those hours. Removed. |
+| F-002 Sunflower T1 row carried an unpublished Area/Level | **Confirmed defect, mine.** Fixed. |
+| F-003 EC page's own 3,000/3,500 km inconsistency | **Accepted as-is.** The card already discloses it and tells the passenger to treat borderline distances as uncertain. EUR-Lex blocks automated retrieval, so the regulation text is not cited. |
+| F-004 reduced-mobility parking unused | **Accepted as-is.** Documented as unused inventory rather than silently dropped. |
+| F-005 Medical Devices page available as corroboration | **Adopted.** Added to the inventory and cited on the accessibility card, giving the free-carriage rule two current sources. |
+
+**Content changes made during integration** (all in `data/`, all coordinator-owned):
+
+1. `pharmacy-locations.json` - next step now reads "ask at the nearest Service
+   Point (Terminal 1, Area B, Level 2, daily 06:00-22:00), or call 112 in an
+   emergency". `fra-service-point` added to the card's `sources[]` so the newly
+   cited hours are attributable, and `ec-112` backs the 112 reference.
+2. `sunflower-lanyard.json` - the unsupported `location` objects were removed from
+   both terminal variants. The variant detail now names the two desks exactly as
+   the Sunflower page does, and states Area B / Level 2 **for the Service Point
+   only**, because that is the only one of the two with a published location
+   (`fra-service-point` was already cited on the card).
+3. `accessibility-assistance.json` - added a condition about the free-carriage
+   rules for medical aids, added `fra-med-devices` to `sources[]`, and extended
+   `statusDetail` to record that the rule now has two independent current sources.
+4. `sources.json` - `fra-med-devices` added (16 sources).
+5. `src/index.html` - the official-board link shipped as `href="#"` until JS ran;
+   it now carries the real Fraport URL from first paint.
+
+**Verification performed.** `node --test "tests/*.test.js"` -> **32 passed, 0
+failed**. 22 manually executed browser checks pass, including the D-2 status-border
+regression across all 11 cards (7 verified / 3 uncertain / 1 unavailable, each with
+its distinct border), keyboard-only journey, and 375 / 768 / 1280 px layouts with no
+overflow. All 16 cited URLs returned HTTP 200.
+
+**Status of this handoff: complete locally, NOT pushed.** See the blocker below.
+
+---
+
+## H-008 - 2026-11-28 - Coordinator - Push blocker still open
+
+Local `main` is **ahead of `origin/main` by 6 commits**. This environment has no
+GitHub credentials, and `git push --dry-run` fails with `Invalid username or token.
+Password authentication is not supported`. No workaround was attempted and no
+credential was requested in chat.
+
+The user must run one authenticated push:
+
+```bash
+git push origin main
+```
+
+`codex/research` and `codex/prototype` are merged into `main`, so their work is
+included in that single push. Those remote branches are left untouched - they are
+not deleted or rewritten.
 
 ---
 

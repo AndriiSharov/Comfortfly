@@ -40,15 +40,22 @@ simulated on the payload, in the panel heading, and in the page header.
 
 Not claims - things that actually ran:
 
-- **30 automated tests pass** (`npm test`), covering the answer contract, source
+- **32 automated tests pass** (`npm test`), covering the answer contract, source
   dates, authoritative-host rules, rights conditionality, matcher behaviour, and
   the server's outage contract.
-- **15 manually executed browser checks pass**, including a genuine ambiguous
-  question, an unsupported question, a keyboard-only run of the full journey, and
-  375 px and 1280 px layouts with no horizontal overflow.
-- **8 defects were found by testing and fixed.** Two of them mattered a lot:
+- **22 manually executed browser checks pass**, including a genuine ambiguous
+  question, an unsupported question, unknown flight and missing-gate states, a
+  keyboard-only run of the full journey, and 375 / 768 / 1280 px layouts with no
+  horizontal overflow. All 16 cited URLs re-requested and returned HTTP 200.
+- **13 defects were found by testing and fixed.** Three mattered a lot:
+  - **every answer card lost its status colour.** A DOM helper passed an object to
+    `setAttribute`, so `data-status` was never set and the CSS never matched. The
+    three `uncertain` cards and the `unavailable` flight card all rendered with the
+    *verified* border - the interface was mislabelling evidence quality. Caught by
+    Agent 3's independent testing, fixed, and re-verified in the browser;
   - the pharmacy card asserted "Non-Schengen, past passport control" and
-    "landside" - **no Fraport page says either**, so both claims were deleted;
+    "landside" - **no Fraport page says either**, so both claims were deleted. It
+    also claimed a 24-hour first-aid line, which no source states;
   - the first-aid card claimed 112 was confirmed on a current source while citing
     none, so 112 was re-verified against the European Commission and actually
     cited.

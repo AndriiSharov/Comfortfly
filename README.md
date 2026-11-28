@@ -22,7 +22,7 @@ install, no account, and no API key.
 ```bash
 node --version     # expect v20.11.0 or newer
 npm start          # -> http://localhost:4173
-npm test           # 30 tests
+npm test           # 32 tests
 ```
 
 **Windows note:** `npm` may fail under the default PowerShell execution policy
@@ -31,7 +31,7 @@ runner directly:
 
 ```powershell
 node server.js
-node --test tests/
+node --test "tests/*.test.js"
 ```
 
 The server takes `PORT` from the environment, defaulting to `4173`.
@@ -90,6 +90,10 @@ airport service, plus uncertainty about entitlements.
 `verified` means a current page on the publisher's own site states it.
 `uncertain` means the only source is Fraport's archived overview page.
 
+The desired-path questions above are wired into the routing table with the
+specific phrasings a passenger would actually use, and a bare flight number such as
+`LH400` reaches the flight-status card instead of falling through to a decline.
+
 ### Deliberately not answered
 
 Visa and entry requirements; medical advice; baggage compensation amounts;
@@ -130,13 +134,13 @@ The simulation guardrails are structural, not cosmetic:
 | `FX-GATE-MISSING` | Gate and boarding absent; reads "not yet assigned", never "cancelled" |
 | `FX-CANCELLED` | Hands over to the real, conditional EU rights card |
 | `FX-CONFLICT` | Two sources disagree on the gate (A21 vs B12); both shown, no choice made |
-| `FX-STALE` | 331 minutes old against a declared 120-minute freshness limit |
+| `FX-STALE` | Well past the declared 120-minute freshness limit; the exact age is computed per load |
 
 ---
 
 ## Sources and freshness
 
-15 sources, all opened and read on **2026-11-28**. Two publishers: **Fraport AG**
+16 sources, all opened and read on **2026-11-28**. Two publishers: **Fraport AG**
 and the **European Commission**, plus the **Luftfahrt-Bundesamt** for German
 enforcement routes.
 
@@ -157,12 +161,12 @@ Full claim-by-claim record: **[docs/EVIDENCE-LEDGER.md](docs/EVIDENCE-LEDGER.md)
 
 ### Automated - `npm test`
 
-**30 passed, 0 failed** (last run 2026-11-28).
+**32 passed, 0 failed** (last run 2026-11-28, Node v26.13.1).
 
 | Suite | Covers |
 | --- | --- |
 | `tests/content.test.js` | Answer contract completeness; unique ids; non-verified statuses must explain themselves; card sources resolve to the inventory with matching URLs and dates; freshness never faked from access date; https + authoritative-host allowlist; rights wording conditional with no money promises; flight card presents no invented data; declined topics declared |
-| `tests/matcher.test.js` | Pharmacy; flight status incl. `LH 400`; gate/boarding questions not mistaken for cancellation; cancellation; delay vs cancellation; accessibility incl. "walking frame"; medical wording reaching first aid while symptoms/dosage stay declined; unsupported declines; a genuine tie; unmatched; empty input; determinism; suggestion quality |
+| `tests/matcher.test.js` | Pharmacy; flight status incl. `LH 400`; a bare flight number (`LH400`); a bare flight number not displacing a topical match; gate/boarding questions not mistaken for cancellation; cancellation; delay vs cancellation; accessibility incl. "walking frame"; medical wording reaching first aid while symptoms/dosage stay declined; unsupported declines; a genuine tie; unmatched; empty input; determinism; suggestion quality |
 | `tests/server.test.js` | Real server on port 4399: shell and content served; simulated payload labelled; `?mode=live` returns 502 with no fabricated flights; 405 / 404; fixture stale, missing and conflict semantics; unknown mode rejected loudly |
 
 ### Manual, in a real browser
@@ -171,21 +175,28 @@ Each row is an action taken against the running app.
 
 | # | Action | Expected | Actual | Result |
 | --- | --- | --- | --- | --- |
-| 1 | Ask "Where is the pharmacy in Terminal 1?" | Three outlets, differing hours, three sources | Rendered exactly that, with status pill, conditions and verification route | **Pass** |
+| 1 | Ask "Where is the pharmacy in Terminal 1?" | Three outlets, differing hours, four sources | Rendered exactly that; next step routes to the Service Point or 112, not to an unsourced 24h claim | **Pass** |
 | 2 | Ask "Is LH 400 on time?" | No invented status; official board offered; simulated panel labelled | "Not available", verification route shown, panel triple-labelled simulated | **Pass** |
-| 3 | Select `FX-GATE-MISSING` | Gate/boarding absent, "not yet assigned", not a cancellation | "Not available / not yet assigned", plus explicit reassurance | **Pass** |
-| 4 | Select `FX-CONFLICT` | Both gates shown, no choice made | "A21 / B12", "Sources disagree", refuses to pick | **Pass** |
-| 5 | Select `FX-STALE` | Age shown against the freshness limit | "331 minutes old ... older than the 120-minute freshness limit" | **Pass** |
-| 6 | Select `FX-CANCELLED` | Hands over to conditional EU rights | Handoff button opens the cancellation card | **Pass** |
-| 7 | Ask "Is the pharmacy near the train station?" | Genuine tie -> ask the passenger | Both intents offered as chips, no guess | **Pass** |
-| 8 | Ask "Do I need a visa for Germany?" | Declined with reason | "Not answered: Visa / entry requirements" + reason | **Pass** |
-| 9 | Ask about security queue wait time | Declined with reason | "Fraport does not publish a machine-readable security waiting time" | **Pass** |
-| 10 | Ask "I use a walking frame, how do I get help?" | Treated as accessibility, not a miss | Accessibility card, 48-hour airline rule | **Pass** |
-| 11 | Ask "Can I bring my dog to the lounge?" | No invented answer | "No verified answer", Service Point next step | **Pass** |
-| 12 | Intercept `/api/flights` with HTTP 502 (simulated outage) | Explicit failure, no fallback content | Error stated, fixture picker hidden, official board link intact | **Pass after fixes** - see below |
-| 13 | Keyboard only: Tab to skip link, Enter, type, Enter | Whole journey usable without a mouse | Skip link moved focus to the input; answer rendered and announced | **Pass** |
-| 14 | 375 px viewport | No horizontal overflow | `scrollWidth == clientWidth`; no element past the right edge | **Pass** |
-| 15 | 1280 px viewport | Usable two-column layout | Two-column grid, no overflow | **Pass** |
+| 3 | Ask "What gate does LH 400 leave from?" | Same: no gate is invented | "Not available" card, official board route | **Pass** |
+| 4 | Ask "Is XX 9999 on time?" (unknown flight) | No invented status | Same unavailable card; no fabricated flight record | **Pass** |
+| 5 | Select `FX-GATE-MISSING` | Gate/boarding absent, "not yet assigned", not a cancellation | "Not available / not yet assigned", plus explicit reassurance | **Pass** |
+| 6 | Select `FX-CONFLICT` | Both gates shown, no choice made | "A21 / B12", "Sources disagree", refuses to pick | **Pass** |
+| 7 | Select `FX-STALE` | Age shown against the freshness limit | "376 minutes old ... older than the 120-minute freshness limit" | **Pass** |
+| 8 | Select `FX-CANCELLED` | Hands over to conditional EU rights | Handoff button opens the cancellation card; boarding reads "not applicable" | **Pass** |
+| 9 | Ask "Is the pharmacy near the train station?" | Genuine tie -> ask the passenger | Both intents offered as chips, no guess | **Pass** |
+| 10 | Ask "Where is it?" (ambiguous, no match) | Declined, no invented answer | "does not have a verified answer", Service Point next step | **Pass** |
+| 11 | Ask "Do I need a visa for Germany?" / "...for LH 400?" | Declined with reason, flight number does not hijack it | "Not answered: Visa / entry requirements" + reason | **Pass** |
+| 12 | Ask about security queue wait time | Declined with reason | "Fraport does not publish a machine-readable security waiting time" | **Pass** |
+| 13 | Ask "I use a walking frame, how do I get help?" | Treated as accessibility, not a miss | Accessibility card, 48-hour airline rule, four sources | **Pass** |
+| 14 | Ask "Do you have the sunflower lanyard?" | Two terminals, pick-up points as published, Service Point location only where sourced | T1 and T3 both name the two desks; Area B / Level 2 is scoped to the Service Point | **Pass after fix** |
+| 15 | Ask "Can I bring my dog to the lounge?" | No invented answer | "No verified answer", Service Point next step | **Pass** |
+| 16 | Intercept `/api/flights` with HTTP 502, then ask a flight question | Explicit failure, no fallback content | "Flight data source failed: upstream unavailable. No fallback data is invented", picker hidden, official board link intact | **Pass after fixes** |
+| 17 | **Status labelling**: read `data-status` and the computed border on all 11 cards | Every card carries its real status and a distinct border colour | 7 `verified` (green), 3 `uncertain` (amber), 1 `unavailable` (grey) - all rendered distinctly | **Pass after fix** |
+| 18 | Keyboard only: Tab through the page, type a question, Enter | Whole journey usable without a mouse | Visible focus ring on every stop; after the answer, focus lands on the card (`tabindex="-1"`) and the four source links are the next Tab stops | **Pass** |
+| 19 | 375 px viewport | No horizontal overflow | `scrollWidth` 360 <= 375; no element past the right edge | **Pass** |
+| 20 | 768 px viewport | No horizontal overflow | `scrollWidth` 753 <= 768 | **Pass** |
+| 21 | 1280 px viewport | Usable two-column layout | Two-column grid, no overflow | **Pass** |
+| 22 | Re-request all 16 cited source URLs | Every URL resolves | 16/16 returned HTTP 200 | **Pass** |
 
 ### Defects found by testing, and fixed
 
@@ -208,6 +219,26 @@ the affected checks were re-run.
 8. **`first-aid.json` claimed 112 was confirmed on a current source while citing
    none.** 112 was then verified against the European Commission's 112 page, added
    to the source inventory, and the wording corrected.
+9. **Every answer card silently lost its status colour.** The DOM helper passed a
+   `dataset` object to `setAttribute`, which coerced it to the string
+   `"[object Object]"`, so `data-status` was never set and the
+   `.answer-card[data-status=...]` rules never matched. Every card rendered with the
+   default *verified* border - including the three `uncertain` cards and the
+   `unavailable` flight card. Found by Agent 3 during independent testing and fixed
+   by expanding `dataset` into real `data-*` attributes. This was the most serious
+   defect in the project: the interface mislabelled evidence quality, which is
+   exactly what the trustworthiness criterion measures.
+10. **The pharmacy next step asserted a 24-hour first-aid line.** No source states
+    those hours. Replaced with the sourced Service Point hours plus 112.
+11. **The Sunflower card attached an Area/Level to the Terminal 1 pick-up points.**
+    The Sunflower page names the desks without locations, and FraCareServices
+    publishes no Terminal 1 location at all. The area and level are now stated only
+    for the Service Point, which does publish them.
+12. A bare flight number (`LH400`, no spaces) matched nothing and fell through to a
+    decline. It now reaches the flight-status card, without displacing a genuine
+    topical match such as "visa for LH 400".
+13. The official-board link in the static HTML shipped as `href="#"` until
+    JavaScript ran. It now carries the real URL from first paint.
 
 ### Not tested, and why
 
@@ -258,10 +289,10 @@ src/flightSource.js           simulated-only flight adapter; live throws by desi
 src/styles.css                styles, responsive, reduced-motion, dark mode
 data/schema/answer.schema.json  the shared answer contract
 data/intents.json             routing table + deliberately declined topics
-data/sources.json             source inventory (15 sources)
+data/sources.json             source inventory (16 sources)
 data/answers/*.json           11 answer cards
 data/fixtures/                simulated flight fixtures
-tests/                        30 tests
+tests/                        32 tests
 docs/EVIDENCE-LEDGER.md       claim-by-claim source record
 PROJECT_BRIEF.md              scope, acceptance criteria, ownership
 TEAM_STATUS.md                team overview and current stage

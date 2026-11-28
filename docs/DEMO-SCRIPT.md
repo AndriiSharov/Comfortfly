@@ -1,6 +1,6 @@
 # DEMO SCRIPT
 
-One coherent passenger situation, reproducible in about four minutes.
+One coherent passenger situation, reproducible in about five minutes.
 
 ## The passenger
 
@@ -60,14 +60,20 @@ Walk down the card in order:
    > on the airport's own page, so we do not invent it. We tell you what we do not
    > know and point you at the map."
 
-4. **Sources.** Three citations, each with *Checked 2026-11-28* and *Publisher
-   update 2026-10-23 (sitemap)*.
+4. **Sources.** Four citations, each with *Checked 2026-11-28* and *Publisher
+   update 2026-10-23 (sitemap)* - three pharmacies plus the Service Point that the
+   next step relies on.
 
 **The source demonstration:** click one citation. It opens the real Fraport page.
 Read the hours off the page and match them to the card. Then explain the date
 discipline: *"That date is not when we looked at it. It is the sitemap's own
 `lastmod` - the publisher's claim about its own freshness. The date we checked and
 the date they updated are separate fields, because one is not the other."*
+
+> "And note what the next step does **not** say. It used to claim the first-aid
+> line runs 24 hours. No source says that, so it is gone. What is left is the
+> Service Point's published hours and 112 for an emergency - both cited on the
+> card."
 
 ---
 
@@ -99,7 +105,7 @@ Now use the **"Choose a simulated situation"** selector.
   > disagreement, and refuses to choose. A confident wrong gate is worse than an
   > honest conflict."
 
-- **STALE:** the record is 331 minutes old.
+- **STALE:** the record is far older than the declared freshness limit.
   > "The freshness limit is declared as 120 minutes, so it flags itself as possibly
   > outdated and tells you how old the record is. Stale data that admits it is
   > older is far more useful than stale data that pretends to be live."
@@ -135,7 +141,32 @@ than quietly borrowing today's date.
 
 ---
 
-## Step 5 - The refusal (30 s)
+## Step 5 - The assistance question (40 s)
+
+Click the chip **"How do I get wheelchair assistance?"**
+
+- The rule that matters: **free, but not bookable with the airport** - request it
+  through the airline or tour operator at least 48 hours before departure. Four
+  sources, including the Medical Devices page that independently repeats the
+  free-carriage rule for medical aids.
+- The next step handles the passenger who is *already* at the airport and has not
+  registered: go to the Service Point and ask to be connected.
+
+Then ask **"Do you have the sunflower lanyard?"**
+
+> "Watch the scoping here. The Sunflower page names two pick-up desks per terminal
+> but gives **no** area or level for either, and FraCareServices publishes no
+> Terminal 1 location at all. So the card names the desks as published, and states
+> Area B / Level 2 **only** for the Service Point, which does publish it. An
+> earlier version attached that address to the whole Terminal 1 row. It looked
+> helpful. It was unsupported."
+
+This is the second-best trust moment in the demo: an over-helpful detail that was
+removed because no source backed it.
+
+---
+
+## Step 6 - The refusal (30 s)
 
 Type **"Do I need a visa for Germany?"**
 
@@ -150,7 +181,7 @@ If asked about ambiguity, type **"Is the pharmacy near the train station?"**
 
 ---
 
-## Step 6 - Close (20 s)
+## Step 7 - Close (20 s)
 
 > "Three things this prototype does that a chatbot does not. It cites a source you
 > can click. It separates *when we checked* from *when they updated*. And it knows
