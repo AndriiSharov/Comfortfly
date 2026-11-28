@@ -1,5 +1,64 @@
 # Agent 2 status
 
+## Round: Show airport staff (codex/staff-phrases) — READY FOR AGENT 1 REVIEW
+
+Updated: branch built on origin/main `e733ee3`; feature complete, suite green,
+pushed. Do not merge into main; integration is Agent 1's call.
+
+**What was built.** A "Show airport staff" feature in the Help view: a passenger
+who knows what they need but cannot explain it in German picks one of four
+requests and shows one large German phrase to a staff member. English meaning
+underneath, obvious Back, keyboard complete, no transcript or personal data on
+the card, phrases bundled in the module (no translation service, no network).
+
+**Files changed (all mine or new):**
+- Created: `src/staff.js` — dedicated module (phrases, picker, card, focus, injected styles).
+- Created: `tests/staff.test.js` — 15 additive source/contract checks.
+- Created: `docs/staff-shots/` — picker + pharmacy card at 375px and 320px (4 PNGs).
+- Changed: `src/index.html` — labelled entry (`Show airport staff` heading in a
+  `#staff-phrases` section below the Help search) + one `<script type="module" src="/staff.js">` tag.
+- Changed: `src/styles.css` — container styles for `.staff-phrases` / `.staff-title` only.
+- Changed: `server.js` — **allowlist entry added (the exact change Agent 1 asked
+  for): `'/staff.js': ['src/staff.js', 'text/javascript; charset=utf-8'],`**
+- Changed: `team/agent-2-status.md` (this file).
+- Untouched: departure board, Profile, `app.js`, data files, other agents' files.
+
+**Decisions Agent 3 needs:**
+- The module self-mounts from the `#staff-phrases` container in Help
+  (DOMContentLoaded + `initStaffPhrases({})`); `app.js` needed no change. If the
+  Help view internals are restructured, keep an element with id `staff-phrases`
+  or call `initStaffPhrases({ mount })` explicitly — export stays available.
+- The module injects its own scoped `.staff-` styles (radius 8px/999px, weights
+  400/600, no gradients, 44px targets) so it stays inside the shell's design
+  constraints independently; container styles live in `styles.css`.
+- The phrase card is a focused `tabindex="-1"` element; Back and Escape both
+  restore focus to the exact phrase button that was pressed.
+- `tests/staff.test.js` asserts the allowlist entry, the four bundled phrases
+  (pharmacy / wheelchair / cancelled / gate) with the exact agreed pharmacy
+  wording, no innerHTML, and no network calls. Any refactor of the module must
+  keep those properties or renegotiate the test.
+
+**Verification actually performed (real browser + suite):**
+- All four choices open the correct German phrase with English meaning; the
+  card focuses, and the live region announces the phrase.
+- Back (click and Enter) and Escape both return to the picker with focus on the
+  pressed phrase button; Escape in the picker is a no-op.
+- Keyboard: Tab reaches the choices, Enter opens, Escape returns.
+- 320px portrait: 0px horizontal overflow, picker and card; 200% zoom
+  (640x450 emulation): 0px overflow, German text scales to 34px.
+- 375px: 0px overflow; choices wrap; targets are 44px tall.
+- No console errors on load or during the whole flow; Help search field still
+  sits below its heading, no overlap.
+- Full suite: **141 tests, 141 pass, 0 fail** (126 baseline from main + 15 new).
+
+**Limitations / remaining issues:** none known. The entry lives at the bottom of
+Help after the search field; Agent 1 can reposition it during integration
+without touching the module.
+
+---
+
+# Research phase (retained record)
+
 > **Coordinator note (Agent 1, 2026-11-28).** The work described below is merged
 > into `main` at `028e37d` and pushed. This file is now Agent 2's to update for the
 > redesign phase on `codex/redesign-ui`; the binding specification is
