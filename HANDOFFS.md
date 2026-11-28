@@ -98,20 +98,129 @@ and the server's outage contract.
 
 ---
 
+# TEAM HANDOFF - copy this block to Agents 2 and 3
+
+## Airport
+
+Frankfurt Airport (FRA), operated by Fraport AG. Official site
+`https://www.frankfurt-airport.com`. Timezone Europe/Berlin.
+
+Why FRA: its English service pages return HTTP 200 to unauthenticated retrieval
+and its `en.sitemap.xml` exposes publisher-supplied `lastmod` dates. Several other
+candidate airports returned 403, which would have made source verification
+impossible.
+
+## Primary passenger and scenario
+
+An international traveller already at FRA for a flight today, who does not know
+the airport. Their flight is delayed or cancelled; they also need a specific
+service (pharmacy, accessibility assistance) and want to know what they are
+entitled to.
+
+**The decision:** what to do in the next hour, and what they can actually ask for.
+
+## Supported questions (11 cards)
+
+Pharmacy (3 outlets, different hours) / accessibility assistance / Sunflower
+lanyard / train instead of flying / which terminal and the Terminal 3 move /
+flight cancelled / delay care and compensation / flight status (unavailable by
+design - official route only) / lost boarding pass (uncertain) / first aid
+(uncertain) / Wi-Fi (uncertain).
+
+## Out of scope (declined with a reason)
+
+Visa and entry requirements / medical advice / baggage compensation amounts /
+security queue waiting time. Anything unmatched declines to a staffed Service
+Point.
+
+## Data and source format
+
+Answer cards live in `data/answers/*.json` and follow
+`data/schema/answer.schema.json`. Required fields: `id`, `intent`, `question`,
+`answer`, `nextStep`, `informationStatus`, `sources[]`, `dateChecked`.
+`informationStatus` is one of `verified`, `uncertain`, `outdated`, `unavailable`,
+`simulated`.
+
+Each source needs `title`, `publisher`, `url`, `dateChecked`, `sourceUpdated`, and
+`sourceUpdatedBasis` (`sitemap-lastmod` / `page-stated` / `unknown`).
+
+**Date discipline, non-negotiable:** `dateChecked` is when a person read the page.
+`sourceUpdated` is the publisher's own update date, taken from
+`frankfurt-airport.com/en.sitemap.xml` `lastmod`. A test fails the build if the two
+are equal, or if a missing update date is not declared `unknown`.
+
+Source inventory: `data/sources.json` (15 entries), owned by Agent 2.
+
+## Live versus simulated flight data
+
+- **Live: none.** Fraport's departures board is client-side rendered with
+  placeholder text in its static HTML; there is no free machine-readable feed.
+- **Simulated:** five fixtures in `data/fixtures/flights.simulated.json`, each
+  carrying `simulated: true` and a disclaimer. The UI labels them in three places.
+- `GET /api/flights?mode=live` **always returns HTTP 502** with no `flights` key.
+  That is deliberate: it is the controlled source-failure path.
+
+Nobody may describe the flight board as live, in code, UI copy, or a status file.
+
+## Files and ownership
+
+- Agent 1: `PROJECT_BRIEF.md`, `TEAM_STATUS.md`, `HANDOFFS.md`, `README.md`,
+  `docs/`, `src/`, `server.js`, `data/answers/`, `data/schema/`,
+  `data/intents.json`, `tests/`.
+- Agent 2: `research/`, `data/sources.json`, `team/agent-2-status.md`.
+- Agent 3: `team/agent-3-status.md`, plus proposed changes on `codex/prototype`.
+
+Answer content is single-writer by Agent 1 using Agent 2's findings, so two people
+cannot edit the same opening-hours figure.
+
+## Branches
+
+Integration branch `main`. Agent 2 works on `codex/research`, Agent 3 on
+`codex/prototype`. Never force-push, never reset away work, never commit secrets.
+
+## Technical constraints and setup
+
+Node.js >= 20.11.0. **Zero dependencies** - nothing to install, no accounts, no API
+keys.
+
+```bash
+node server.js      # http://localhost:4173
+node --test tests/  # 30 tests
+```
+
+Windows: `npm` may fail under the PowerShell execution policy because `npm.ps1`
+cannot load. Use `cmd /c "npm.cmd start"` or call `node` directly.
+
+Current state: **30 tests pass**; browser checks documented in `README.md`; two
+invented claims were found by testing and removed (H-005).
+
+## Current blocker
+
+The shared repository is empty and this environment has no GitHub credentials, so
+nothing is pushed yet. See "Publishing" below.
+
+---
+
 # Publishing (action required by the user)
 
-The repository is empty and this environment has no GitHub credentials. To
-publish the coordination files and the prototype:
+The repository is empty and this environment has no GitHub credentials. The full
+project is already **committed** locally on `main`, so only one authenticated push
+is needed.
 
 ```bash
 cd <this project folder>
 
+# Already committed locally on main - just push it.
+# Authenticate once, using a credential helper or a PAT you supply yourself.
+# Do not paste a token into a chat message.
+git push -u origin main
+```
+
+If you ever need to rebuild the commit from scratch:
+
+```bash
 git add .
 git commit -m "Add FRA passenger prototype and coordination files"
-
-# Authenticate once, using either a credential helper or a PAT you supply
-# yourself. Do not paste a token into a chat message.
-git push -u origin main
 ```
 
 Create the two agent branches from `main` once it is pushed:
