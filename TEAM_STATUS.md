@@ -27,7 +27,7 @@ The binding specification is **`docs/DESIGN-BRIEF.md`** on branch
 | Answer mechanism | Deterministic keyword matcher over pre-written cards. **Not a generative model** - see below. |
 | Automated tests | 32 passing on `main` (`node --test "tests/*.test.js"`) |
 | Integrated commits (functional) | `3d94edd` (research), `dd41ece` (prototype), `028e37d` (integration fixes) |
-| Repository state | `main` = `origin/main` = `b63001f` (functional prototype `028e37d` plus the redesign brief). Redesign implementation and review work is on separate branches. |
+| Repository state | `main` = `origin/main`, in sync and clean. `main` carries the functional prototype (`028e37d`), the redesign brief, and these status updates. Redesign implementation and review work is on separate branches. |
 
 ## The honesty constraint that shapes this phase
 
