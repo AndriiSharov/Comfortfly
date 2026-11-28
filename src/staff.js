@@ -49,7 +49,7 @@ const PHRASES = [
 const state = {
   root: null,
   wired: false,
-  lastPhraseButton: null,
+  lastPhraseId: null,
 };
 
 /* ----------------------------------------------------------------- render */
@@ -105,12 +105,27 @@ function buildPhrase(phrase) {
 /* ------------------------------------------------------------------ views */
 
 function showPicker({ focusFirst = true } = {}) {
-  state.lastPhraseButton = null;
   state.root.replaceChildren(...buildPicker());
   if (focusFirst) {
     const first = state.root.querySelector('.staff-choice');
     if (first) first.focus();
   }
+}
+
+/**
+ * Return to the picker with focus on the phrase that was just open.
+ *
+ * Restoring by id, not by node: buildPicker() recreates every button, so a
+ * remembered element is always detached by the time we try to focus it. The
+ * fallback is the first choice, which is at least in the picker.
+ */
+function backToPicker(announceText) {
+  const id = state.lastPhraseId;
+  state.root.replaceChildren(...buildPicker());
+  const target = id ? state.root.querySelector(`[data-staff-phrase="${id}"]`) : null;
+  (target ?? state.root.querySelector('.staff-choice'))?.focus();
+  const announce = live();
+  if (announce && announceText) announce.textContent = announceText;
 }
 
 function showPhrase(phrase) {
@@ -136,21 +151,13 @@ function wireOnce() {
     if (choice) {
       const phrase = PHRASES.find((p) => p.id === choice.dataset.staffPhrase);
       if (phrase) {
-        state.lastPhraseButton = choice;
+        state.lastPhraseId = phrase.id;
         showPhrase(phrase);
       }
       return;
     }
     if (event.target.closest('[data-staff-back]')) {
-      showPicker({ focusFirst: false });
-      const target = state.lastPhraseButton;
-      if (target && state.root.contains(target)) {
-        target.focus();
-      } else {
-        state.root.querySelector('.staff-choice')?.focus();
-      }
-      const announce = live();
-      if (announce) announce.textContent = 'Back to the phrase choices.';
+      backToPicker('Back to the phrase choices.');
     }
   });
 
@@ -158,13 +165,7 @@ function wireOnce() {
     if (event.key !== 'Escape') return;
     if (!state.root.querySelector('[data-staff-card]')) return;
     event.stopPropagation();
-    showPicker({ focusFirst: false });
-    const target = state.lastPhraseButton;
-    if (target && state.root.contains(target)) {
-      target.focus();
-    } else {
-      state.root.querySelector('.staff-choice')?.focus();
-    }
+    backToPicker();
   });
 }
 

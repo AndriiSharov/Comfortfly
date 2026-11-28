@@ -110,10 +110,18 @@ test('the phrase card carries no transcript, chat or personal data', () => {
 /* ------------------------------------------------- 3. focus semantics */
 
 test('Back restores focus to the phrase button that was pressed', () => {
-  assert.match(staff, /lastPhraseButton\s*=\s*choice/,
-    'the pressed choice button must be remembered');
-  assert.match(staff, /target\.focus\(\)/,
-    'Back must focus the remembered button');
+  // Asserting the source could not catch the original defect: the code did
+  // store the pressed button and did call target.focus(), but buildPicker()
+  // recreates every button, so the remembered node was always detached and
+  // focus silently fell back to the first chip. The property that has to hold
+  // is that focus is restored by identity, so assert the id round-trip.
+  assert.match(staff, /state\.lastPhraseId\s*=\s*phrase\.id/,
+    'the pressed phrase must be remembered by id, not by element');
+  assert.match(staff, /querySelector\(`\[data-staff-phrase="\$\{id\}"\]`\)/,
+    'Back must find the re-rendered button by id');
+  assert.ok(!/lastPhraseButton/.test(staff),
+    'a remembered element is always detached by the time Back runs');
+  assert.match(staff, /backToPicker/, 'Back and Escape must share one restore path');
 });
 
 test('the phrase card is focusable so the view announces itself', () => {
