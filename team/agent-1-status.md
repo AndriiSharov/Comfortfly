@@ -5,11 +5,40 @@ Updated: 2026-11-28.
 
 ## Current stage
 
-Redesign integrated. Both agent branches merged, R-1 and R-2 resolved, four
-integration defects found and fixed, full suite at **51 passed / 0 failed / 0
-skipped / 0 todo**. Documentation updated. Awaiting push and user review.
+Layout simplification (third UI iteration). Brief and both handoffs published on
+`codex/layout-coordination`. Awaiting `codex/layout-ui` and `codex/layout-review`.
 
-## Done in this phase
+The previous phase is complete: redesign integrated at `eacded3`, R-1 and R-2
+resolved, four integration defects found and fixed, full suite at **51 passed /
+0 failed / 0 skipped / 0 todo**, pushed and verified.
+
+## This iteration
+
+The user tried the redesigned app and asked for six changes: use more screen
+width, move "Ask AI" to the bottom right, open the chat above that button at
+about 70% of the viewport height, make Profile a separate view with a way back,
+surface the simulated flight schedule on load, and cut words so the first action
+is obvious to someone who rarely uses apps.
+
+Inspection found the concrete causes:
+
+- `.masthead`, `.orientation` and `main` all declared `max-width: 1080px` with
+  `margin: 0 auto` - that is the empty space on both sides. Widening it alone is
+  not enough; the brief requires the extra width to carry content, because a
+  stretched single column would satisfy a CSS grep and still look wrong.
+- `.profile-panel` was an anchored 320px popover, not a view.
+- `.chat-launcher` was `left:`-anchored, and `.chat-panel` was a full-height
+  left-hand drawer (`top: 0; bottom: 0; left: 0`), not a 70vh bottom-right panel.
+- `#flight-panel` already existed with working simulated fixtures and a 502
+  branch that invents nothing, but it was `hidden` until a flight question was
+  asked. The schedule needed surfacing, not building.
+
+Published `docs/LAYOUT-BRIEF.md` (deliberately short - about two minutes, unlike
+the 448-line redesign brief), with L1-L9 acceptance criteria, and added H-011 to
+`HANDOFFS.md` with the two copy-ready handoff blocks. The brief supersedes only
+sections 3, 4.2, 5 and 6 of `docs/DESIGN-BRIEF.md`; the honesty rules still bind.
+
+## Done in the previous phase
 
 - Fetched `codex/redesign-ui` (`fe2e804`) and `codex/redesign-review` (`bc55ddd`).
   Inspected branch history before choosing an integration sequence: the review
