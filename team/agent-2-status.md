@@ -7,8 +7,10 @@ Updated: 2026-11-28 — research and verification complete; branch ready for Age
 
 ## Status: READY FOR AGENT 1 REVIEW
 
-Branch `codex/research` is up to date with `origin/codex/research` and now
-contains the completed verification work. Nothing was merged into `main`.
+All verification work is committed on `codex/research`. If `git status` shows
+this branch ahead of `origin/codex/research`, the push was blocked by GitHub
+credentials in the authoring environment — anyone with push rights can publish
+it with `git push origin codex/research`. Nothing was merged into `main`.
 
 ## Deliverables on this branch
 
