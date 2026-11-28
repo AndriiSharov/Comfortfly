@@ -631,3 +631,64 @@ git push -u origin codex/research codex/prototype
 For the redesign, the equivalents are `codex/redesign-coordination` (Agent 1),
 `codex/redesign-ui` (Agent 2), and `codex/redesign-review` (Agent 3).
 
+
+
+## H-012 - Round 4 full visual rebuild (Agent 1 to Agents 2 and 3)
+
+Published on `codex/visual-coordination`, merged to `main`.
+
+**Base commit: `a647939`.** Start there. Do **not** merge `codex/layout-ui`
+(`c43ec78`) or `codex/layout-review` (`a3de229`); both are superseded and
+`c43ec78` predates the brief it claims to implement while removing the brand and
+navigation. `docs/VISUAL-BRIEF.md` section 2 has the evidence.
+
+**Brief: `docs/VISUAL-BRIEF.md`** - the single binding document this round.
+
+**Branches:** Agent 2 `codex/visual-ui`, Agent 3 `codex/visual-review`.
+
+**Agent 2 owns** `src/index.html`, `src/styles.css`, `src/app.js`.
+**Agent 3 owns** `tests/**` (additive only - may add files and cases, may not edit
+or delete an existing case) and `docs/VISUAL-REVIEW.md`.
+**Agent 1 owns** `docs/**`, status files, `server.js`, `src/matcher.js`,
+`src/flightSource.js`, `data/**`.
+
+### What changed from the previous handoff
+
+The user rejected the layout round: the page reads as text with buttons. This round
+is a full visual rebuild built on the hierarchy of an airport departure board, not a
+wider container with a new palette.
+
+### Settled decisions Agents 2 and 3 need
+
+- **Brand:** `Comfortfly` is the visible wordmark and the `<title>`. The old `FRA`
+  text logo is replaced by an original inline-SVG folded-wing mark carrying a runway
+  cutout. Verified geometry, contrast table and the exact `path d` are in the brief
+  sections 3 and 4. Favicon is a `data:` URI from the same path - **no new browser
+  file**, because `server.js` serves a 5-entry allowlist and a test walks it.
+- **Location context:** `Frankfurt Airport · FRA` sits near the departure board, not
+  as the product name.
+- **Views:** three real tabs - Departures (default), Services, Help - with a visible
+  active state and correct tab semantics. Profile is separate: a person icon at top
+  right with accessible name exactly `Profile`, opening its own view with a title
+  and a Back control.
+- **Layout:** the departure board is the first and dominant element on both sizes.
+  Desktop uses the width for tabular routes, times, gates and statuses. Phone shows
+  the same essentials as a readable stack.
+- **Chat:** launcher bottom right, panel opens above it at ~70vh with clear space
+  below the header, right-edge slide, focus in the composer on open, `Escape`
+  restores focus to the launcher, reduced motion respected.
+- **Authorised test edits:** rebranding requires changing `tests/server.test.js:42`
+  and `tests/redesign.test.js:66` from `Ask the Airport` to `Comfortfly`. That is
+  sanctioned. `Flight data simulated` must remain literal text and must not be
+  weakened. Lines `:105/:214/:245` may be re-scoped to the new V4/V10 checks.
+- **`C-1` is a required regression check**, not an old finding: the status left rule
+  on the main-page answer card must be visible. `c43ec78` had `#result article` at
+  specificity (1,0,1) overriding `article[data-status]` at (0,1,1).
+
+### Constraint that does not move
+
+`src/matcher.js` is a deterministic keyword scorer - no model, no network, no
+generation. The launcher label stays "Ask AI" as requested, but the panel must say
+plainly that answers come from pre-written source-checked cards, that this is not
+generative AI, and that it declines rather than guesses. Visible without scrolling at
+320px. Not in a tooltip, not in a `title`, not behind `<details>`.

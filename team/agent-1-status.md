@@ -92,3 +92,56 @@ sections 3, 4.2, 5 and 6 of `docs/DESIGN-BRIEF.md`; the honesty rules still bind
 - **Real passenger testing.** None took place. Nothing claims otherwise.
 - **Real devices, 200% zoom, browsers other than bundled Chromium.** Not exercised.
 - **Live flight data.** No feed exists.
+## Round 4 - visual rebuild (this iteration)
+
+The user rejected the layout simplification: "it reads like a page of text with
+buttons". A wider container and a new palette do not address that, so this round is
+a structural rebuild around the reading order of an airport departure board.
+
+**Clean base: `a647939`.** I inspected `codex/layout-ui` (`c43ec78`) and
+`codex/layout-review` (`a3de229`) and deliberately did not merge either.
+
+- `c43ec78` branched from `eacded3`, which is **before** `docs/LAYOUT-BRIEF.md`
+  existed, so it does not implement the brief it is named for - it deletes it.
+  It also reverts `HANDOFFS.md`, `TEAM_STATUS.md` and this status file, and removes
+  the brand and the three-tab navigation: `<title>` becomes `Ask the Airport`, the
+  `FRA` text logo returns, and the profile control is labelled "About this session"
+  with no person icon. Its `src` diff is +534/-1059 across three files.
+- `a3de229` carries a clean merge of `c43ec78` plus a review worth keeping. I keep
+  its findings, not its code. Notably `C-1` - `#result article { border }` at
+  specificity (1,0,1) beating `article[data-status]` at (0,1,1) - is a defect
+  **introduced by `c43ec78`**; on `a647939` the status rule uses
+  `.answer-card[data-status]` at (0,2,0) and wins, so the clean base is not
+  affected. It becomes a required regression check so it cannot come back.
+- Agent 3's review edited `tests/redesign.test.js` (+57), breaching the additive-only
+  rule I set. The edit was justified (popover-era assertions had to become view-era
+  assertions) but I have restated the rule for this round.
+
+**Work done before handing off:**
+
+1. Computed WCAG contrast for the requested palette. All pairs pass AA
+   (white/navy 15.72, teal/white 6.20, ink/white 15.02, page/navy 14.51).
+2. Established by measurement that **no single amber or red passes on both navy and
+   white**, so status needs surface-specific tokens. Recorded both columns and the
+   reasoning that a word label is always present, so 3:1 applies rather than 4.5:1.
+3. Designed and numerically verified the original mark. Requirements were one
+   silhouette at 24-32px and a real enclosed runway cutout. I rasterised candidates
+   and counted 4-connected components and enclosed holes at 32/28/24/20px. Earlier
+   candidates failed because a slot cut from the thin blade severs the tip; the
+   solution is a blunt folded wing with a heavy root thick enough to hold the
+   cutout. Final geometry: **1 component and exactly 1 enclosed hole at every size**
+   (hole 18px at 32, 10px at 28 and 24, 3px at 20). The exact `path d` is in the
+   brief.
+4. Wrote `docs/VISUAL-BRIEF.md` (V1-V12, one page of content, desktop and phone
+   sketches naming what is visible before scrolling, file ownership, state and
+   motion rules).
+5. Explicitly authorised the two brand-coupled test updates Agent 2 needs, and only
+   those; `Flight data simulated` must not be weakened.
+
+**Not done yet:** no UI or review branch received, so nothing integrated, no visual
+check of the rebuild, and no documentation update for the new navigation.
+
+**Still unverified and blocking approval:** I cannot view images, and neither can
+Agent 3. Screenshots must go to the user and visual approval marked pending. ASCII
+rasterisation of the mark is legitimate evidence about geometry; it is not a
+screenshot review.
