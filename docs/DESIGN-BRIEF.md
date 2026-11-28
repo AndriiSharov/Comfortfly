@@ -361,7 +361,8 @@ Owns: `src/index.html`, `src/styles.css`, `src/app.js`.
 
 Rules:
 - Do not edit `src/matcher.js`, `data/**`, `tests/**`, `server.js`, or any `.md`.
-- Branch: `codex/redesign-ui`, from `main` after this brief is merged.
+- Branch: `codex/redesign-ui`, cut from `codex/redesign-coordination` (which
+  carries this brief). Do not rebase or merge it yourself.
 - Preserve every existing behaviour listed in section 9.
 - If a new browser file is unavoidable, stop and report it rather than editing
   `server.js`.
@@ -375,7 +376,7 @@ Rules:
 - **Do not edit `src/**` while Agent 2 is working.** The one exception: if
   Agent 2's branch is merged and a defect is found, report it; Agent 1 decides
   who fixes it.
-- Branch: `codex/redesign-review`.
+- Branch: `codex/redesign-review`, cut from `codex/redesign-coordination`.
 - Because `tests/**` and `src/**` are disjoint, the two branches merge without
   conflict. That is the point of this split.
 
