@@ -9,6 +9,6 @@
 
 Alternatively, open a terminal in the project folder and run `npm install`, `npm run build`, and `npm start` in order. If port 3000 is occupied, in PowerShell run `$env:PORT="3102"` before `npm start`, then open http://127.0.0.1:3102.
 
-The AI assistant requires an API key. Email verification requires Gmail SMTP credentials. These settings are configured locally in `.env`; use `.env.example` as a template. Ask the project team for the settings separately. The app uses a local database on each computer.
+AI and email settings are provided in `.env`. The project includes the initial local database; each computer then keeps its own changes. AI and email also require the configured external services and credentials to remain available.
 
 For macOS, Linux, and further setup details, see [README_RUN_ON_PC.md](README_RUN_ON_PC.md).

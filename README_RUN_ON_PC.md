@@ -6,7 +6,7 @@ You can download this project to your Windows, macOS, or Linux PC and run it loc
 - **Node.js 22.5 or newer** (needed for the built-in accounts database): https://nodejs.org/
 
 ## AI Assistant Setup on Your PC (`.env`)
-For security (so your API key is never baked into browser code or shared archives), `.env` is excluded from the ZIP.
+The project includes `.env` with the current service settings. The AI and email services require their configured credentials to remain valid.
 You have **two easy ways** to activate Comfortfly AI on your PC:
 1. **Drop your downloaded `.env` file** from Perun directly into the `fra-portal` folder (replacing the empty `.env` created on first launch), **OR**
 2. **Paste your key (or `.env` text) directly inside the Comfortfly AI chat widget**: the first time you ask a question without a key configured, Comfortfly AI shows an **"Activate Server AI Key (.env)"** field right inside the chat — paste your `sk-...` key once and click **Save** (it saves strictly into the backend `.env` file on your PC, never in browser code).
