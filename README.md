@@ -1,13 +1,23 @@
 # Comfortfly — Frankfurt Airport Portal
 
-## Run on Windows
+## Run from a terminal
 
 1. Install Node.js 22.5 or newer from https://nodejs.org/ (including npm).
 2. On GitHub, choose **Code → Download ZIP**, then extract the ZIP.
-3. Double-click **START_WINDOWS.bat** in the extracted folder. The first run installs dependencies and builds the site, so it needs an internet connection and may take a few minutes.
-4. Leave the server running and open http://127.0.0.1:3000 in your browser.
+3. Open the extracted folder in File Explorer. Click its address bar, type `powershell`, and press Enter to open PowerShell in the project folder.
+4. Run these commands, one at a time:
 
-Alternatively, open a terminal in the project folder and run `npm install`, `npm run build`, and `npm start` in order. If port 3000 is occupied, in PowerShell run `$env:PORT="3102"` before `npm start`, then open http://127.0.0.1:3102.
+```powershell
+npm.cmd install
+npm.cmd run build
+npm.cmd start
+```
+
+The first two commands are needed on the first run (and after changes to dependencies or frontend code). Leave the terminal open and visit http://127.0.0.1:3000. To stop the server, press Ctrl+C in the terminal.
+
+If port 3000 is occupied, run `$env:PORT="3102"` in PowerShell before `npm.cmd start`, then open http://127.0.0.1:3102. For subsequent runs, open PowerShell in the project folder and run `npm.cmd start` again.
+
+On macOS or Linux, open a terminal in the project folder and run `npm install`, `npm run build`, and `npm start`.
 
 AI and email settings are provided in `.env`. The project includes the initial local database; each computer then keeps its own changes. AI and email also require the configured external services and credentials to remain available.
 

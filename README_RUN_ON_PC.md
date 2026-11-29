@@ -15,21 +15,30 @@ You have **two easy ways** to activate Comfortfly AI on your PC:
 
 ---
 
-## Option 1: One-Click Launch (Fastest — Zero Extra Install)
+## Option 1: Run in a terminal
 
 ### On Windows
-1. Extract the project zip.
-2. Double-click **`Open Comfortfly.vbs`** — this runs everything silently in the background (no terminal window) and opens the site in your normal browser. First run takes a minute or two to install dependencies and build.
-   - If something goes wrong, nothing will seem to happen in the foreground — check your taskbar for a minimized window titled "Frankfurt Airport (FRA) - Desktop App Launcher" and click it to see what happened.
-   - If you want to see the setup progress directly (recommended the first time, or for troubleshooting), run **`START_WINDOWS.bat`** instead — same thing, but keeps the console window visible.
+1. Extract the project ZIP. In File Explorer, open the extracted folder, type `powershell` in the address bar, and press Enter.
+2. Run the following commands one by one:
+
+   ```powershell
+   npm.cmd install
+   npm.cmd run build
+   npm.cmd start
+   ```
+
+3. Keep the terminal open and visit http://127.0.0.1:3000. Stop the server with Ctrl+C. On later runs, open PowerShell in the project folder and run `npm.cmd start`.
+4. If port 3000 is occupied, run `$env:PORT="3102"` before `npm.cmd start`, then open http://127.0.0.1:3102.
 
 ### On macOS / Linux
-1. Extract `fra-portal-pc.zip`.
-2. Open Terminal inside the folder and run:
+1. Extract the project ZIP and open Terminal in the extracted folder.
+2. Run:
    ```bash
-   chmod +x START_MAC_LINUX.sh
-   ./START_MAC_LINUX.sh
+   npm install
+   npm run build
+   npm start
    ```
+3. Keep the terminal open and visit http://127.0.0.1:3000. Stop the server with Ctrl+C.
 
 ---
 
