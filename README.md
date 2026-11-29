@@ -15,6 +15,8 @@ npm.cmd start
 
 The first two commands are needed on the first run (and after changes to dependencies or frontend code). Leave the terminal open and visit http://127.0.0.1:3000. To stop the server, press Ctrl+C in the terminal.
 
+The terminal may display `http://0.0.0.0:3000`. This is the address the server listens on; in your browser, open **http://localhost:3000** or **http://127.0.0.1:3000** instead.
+
 If port 3000 is occupied, run `$env:PORT="3102"` in PowerShell before `npm.cmd start`, then open http://127.0.0.1:3102. For subsequent runs, open PowerShell in the project folder and run `npm.cmd start` again.
 
 On macOS or Linux, open a terminal in the project folder and run `npm install`, `npm run build`, and `npm start`.
