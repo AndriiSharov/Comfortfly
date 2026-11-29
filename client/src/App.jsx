@@ -1,26 +1,47 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import CloudPlaneIntro from './components/CloudPlaneIntro.jsx';
 import Navbar from './components/Navbar.jsx';
 import HomeSection from './components/HomeSection.jsx';
 import AirportMap from './components/AirportMap.jsx';
 import FlightBoard from './components/FlightBoard.jsx';
 import LuggageTracker from './components/LuggageTracker.jsx';
+import ParkingManager from './components/ParkingManager.jsx';
+import TicketChecker from './components/TicketChecker.jsx';
 import PassportControl from './components/PassportControl.jsx';
 import TerminalsGuide from './components/TerminalsGuide.jsx';
+import LostFoundPage from './components/LostFoundPage.jsx';
 import PassengerCabinet from './components/PassengerCabinet.jsx';
 import SosModal from './components/SosModal.jsx';
+import AiChatWidget from './components/AiChatWidget.jsx';
+import Footer from './components/Footer.jsx';
 
 const TOKEN_KEY = 'fra_auth_token_v1';
+const THEME_KEY = 'comfortfly_theme';
 
 export default function App() {
-  const [introVisible, setIntroVisible] = useState(true);
-  const [introKey, setIntroKey] = useState(0);
   const [activeTab, setActiveTab] = useState('home');
+  const [homeNavVisible, setHomeNavVisible] = useState(false);
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {}
+  }, [theme]);
+
+  const toggleTheme = () => setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
 
   // Shared FRA Data
   const [pois, setPois] = useState([]);
   const [areas, setAreas] = useState([]);
   const [flights, setFlights] = useState([]);
+  const [flightMeta, setFlightMeta] = useState({});
   const [realtime, setRealtime] = useState(null);
 
   // Auth & Cabinet State
@@ -49,10 +70,20 @@ export default function App() {
         setPois(p.pois || []);
         setAreas(a.areas || []);
         setFlights(f.flights || []);
+        setFlightMeta({ source: f.source, updatedAt: f.updatedAt });
         setRealtime(rt || null);
       })
       .catch(err => console.error('Failed loading FRA data:', err));
   }, []);
+
+  const refreshLiveFlights = async () => {
+    try {
+      const res = await fetch('/api/fra/flights?refresh=1');
+      const f = await res.json();
+      setFlights(f.flights || []);
+      setFlightMeta({ source: f.source, updatedAt: f.updatedAt });
+    } catch {}
+  };
 
   // Load authenticated user + cabinet flights
   const loadCabinet = useCallback(async activeToken => {
@@ -159,28 +190,36 @@ export default function App() {
     [savedFlights]
   );
 
-  return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      {/* Launch Sky & Cloud Plane Reveal Animation */}
-      <CloudPlaneIntro
-        key={introKey}
-        visible={introVisible}
-        onComplete={() => setIntroVisible(false)}
-      />
+  const navbarVisible = activeTab !== 'home' || homeNavVisible;
+  const handleHomeNavVisibility = useCallback(v => setHomeNavVisible(v), []);
 
+  return (
+    <div className="min-h-screen flex flex-col transition-colors duration-200" style={{ backgroundColor: 'var(--cf-bg)' }}>
       <Navbar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={tab => {
+          setActiveTab(tab);
+          if (tab === 'home') setHomeNavVisible(false);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
         onOpenSos={() => setSosOpen(true)}
         onReplayIntro={() => {
-          setIntroKey(k => k + 1);
-          setIntroVisible(true);
+          setActiveTab('home');
+          setHomeNavVisible(false);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         user={user}
         savedFlightsCount={savedFlights.length}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        visible={navbarVisible}
       />
 
-      <main className="flex-1">
+      <main className={`flex-1 ${activeTab === 'home' ? '' : 'pt-[108px] lg:pt-16'}`}>
+        <div
+          key={activeTab}
+          className={activeTab === 'home' ? 'cf-home-enter' : 'cf-tab-enter'}
+        >
         {activeTab === 'home' && (
           <HomeSection
             flights={flights}
@@ -192,6 +231,8 @@ export default function App() {
               setLuggagePreset(code);
               setActiveTab('luggage');
             }}
+            onNavVisibilityChange={handleHomeNavVisibility}
+            theme={theme}
           />
         )}
 
@@ -204,6 +245,8 @@ export default function App() {
             externalOrigin={mapOrigin}
             externalRoute={externalRoute}
             sosPickNonce={sosPickNonce}
+            defaultHomeLocation={user?.homeLocation || null}
+            defaultAccessible={Boolean(user?.accessibleRouting)}
             onClearExternalRoute={() => setExternalRoute(null)}
             onOpenSosWithLocation={loc => {
               setSosLocation(loc);
@@ -219,8 +262,10 @@ export default function App() {
         {activeTab === 'flights' && (
           <FlightBoard
             flights={flights}
+            flightMeta={flightMeta}
             pois={pois}
             savedFlightNumbers={savedFlightNumbers}
+            onRefreshFlights={refreshLiveFlights}
             onLocateGate={poi => navigateToMapTarget(poi)}
             onTrackLuggage={code => {
               setLuggagePreset(code);
@@ -237,12 +282,34 @@ export default function App() {
             savedFlights={savedFlights}
             pois={pois}
             onLocateOnMap={poi => navigateToMapTarget(poi)}
+            onOpenLostFound={() => setActiveTab('lost-found')}
+          />
+        )}
+
+        {activeTab === 'lost-found' && (
+          <LostFoundPage onLocateOnMap={poi => navigateToMapTarget(poi)} />
+        )}
+
+        {activeTab === 'parking' && (
+          <ParkingManager
+            onLocateGarage={poi => navigateToMapTarget(poi)}
+          />
+        )}
+
+        {activeTab === 'tickets' && (
+          <TicketChecker
+            onLocateGate={poi => navigateToMapTarget(poi)}
+            onTrackLuggage={code => {
+              setLuggagePreset(code);
+              setActiveTab('luggage');
+            }}
           />
         )}
 
         {activeTab === 'passport' && (
           <PassportControl
             passportGroup={user?.passportGroup || 'EU_EEA'}
+            preferredTerminal={user?.preferredTerminal || '1'}
             onNavigateToCheckpoint={cp =>
               navigateToMapTarget({
                 id: cp.id,
@@ -268,6 +335,9 @@ export default function App() {
             token={token}
             savedFlights={savedFlights}
             pois={pois}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onUserUpdated={updated => setUser(updated)}
             onAuthSuccess={handleAuthSuccess}
             onLogout={handleLogout}
             onFlightsChanged={() => loadCabinet(token)}
@@ -279,6 +349,7 @@ export default function App() {
             onOpenPassport={() => setActiveTab('passport')}
           />
         )}
+        </div>
       </main>
 
       <SosModal
@@ -304,24 +375,27 @@ export default function App() {
         }}
       />
 
-      <footer className="bg-[#00001d] text-slate-400 border-t border-white/10 py-8 px-4 sm:px-6 text-xs">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="px-2.5 py-1 rounded-lg bg-amber-400 text-[#00001d] font-display font-extrabold">FRA</span>
-            <div>
-              <div className="text-white font-semibold">Frankfurt Airport Interactive Portal (EDDF)</div>
-              <div>60547 Frankfurt am Main, Germany · Terminal 1 &amp; Terminal 3</div>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <button onClick={() => setActiveTab('map')} className="hover:text-white cursor-pointer">Airport Map</button>
-            <button onClick={() => setActiveTab('luggage')} className="hover:text-white cursor-pointer">Luggage Status</button>
-            <button onClick={() => setActiveTab('passport')} className="hover:text-white cursor-pointer">Passport Control</button>
-            <button onClick={() => setActiveTab('cabinet')} className="hover:text-white cursor-pointer">FRA-ID Cabinet</button>
-            <button onClick={() => setSosOpen(true)} className="text-red-400 hover:text-red-300 font-bold cursor-pointer">SOS Help</button>
-          </div>
-        </div>
-      </footer>
+      <Footer
+        onSelectTab={tab => {
+          setActiveTab(tab);
+          if (tab === 'home') setHomeNavVisible(false);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
+
+      {/* Lower-Right Corner Floating AI Chat Assistant */}
+      <AiChatWidget
+        token={token}
+        theme={theme}
+        visible={navbarVisible}
+        onNavigatePoi={poi => navigateToMapTarget(poi)}
+        onTrackLuggage={q => {
+          setLuggagePreset(q);
+          setActiveTab('luggage');
+        }}
+        onOpenTab={tab => setActiveTab(tab)}
+        onOpenSos={() => setSosOpen(true)}
+      />
     </div>
   );
 }

@@ -3,24 +3,32 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "main": "electron/main.cjs",
+  "engines": {
+    "node": ">=22.5.0"
+  },
   "scripts": {
     "dev:server": "node server/index.js",
     "dev:client": "cd client && npx vite --host 0.0.0.0 --port 5173",
     "build": "cd client && npx vite build",
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "desktop": "electron electron/main.cjs"
   },
   "dependencies": {
     "cors": "^2.8.5",
-    "express": "^4.21.1"
+    "express": "^4.21.1",
+    "nodemailer": "^10.6.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.12",
     "@vitejs/plugin-react": "^4.3.4",
+    "i18next": "^23.16.8",
     "lucide-react": "^0.468.0",
     "maplibre-gl": "^4.7.1",
-    "tailwindcss": "^4.1.12",
-    "vite": "^6.0.5",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "react-i18next": "^15.1.4",
+    "tailwindcss": "^4.1.12",
+    "vite": "^6.0.5"
   }
 }

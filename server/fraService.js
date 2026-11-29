@@ -7,13 +7,63 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
 
 const FRAPORT_BASE = 'https://fraport-appservices-webapps-mapservice.azurewebsites.net';
-const FRAPORT_KEY = process.env.FRAPORT_API_KEY;
+const FRAPORT_KEY = process.env.FRAPORT_API_KEY || ''; 
 
 let areasData = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'fra_areas.json'), 'utf8'));
 let poisRaw = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'fra_pois.json'), 'utf8'));
 let flightsData = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'fra_flights.json'), 'utf8'));
 let realtimeData = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'fra_realtime.json'), 'utf8'));
 let lastFlightRefresh = 0;
+let radarCache = { planes: [], updatedAt: null, source: 'ADS-B Live', ts: 0 };
+
+function computeDelayInfo(scheduledIso, estimatedIso, actualIso, rawStatus) {
+  const s = String(rawStatus || 'Scheduled');
+  const sLower = s.toLowerCase();
+  const schedMs = scheduledIso ? Date.parse(scheduledIso) : NaN;
+  const compareIso = estimatedIso || actualIso || scheduledIso;
+  const estMs = compareIso ? Date.parse(compareIso) : NaN;
+
+  let delayMinutes = 0;
+  if (!Number.isNaN(schedMs) && !Number.isNaN(estMs)) {
+    delayMinutes = Math.round((estMs - schedMs) / 60000);
+  }
+
+  let punctuality = 'ON_TIME';
+  let punctualityLabel = 'On Time';
+  if (sLower.includes('cancel')) {
+    punctuality = 'CANCELLED';
+    punctualityLabel = 'Cancelled';
+  } else if (delayMinutes >= 15) {
+    punctuality = 'DELAYED';
+    punctualityLabel = delayMinutes >= 120 ? `Late +${Math.round(delayMinutes / 60)}h` : `Late +${delayMinutes}m`;
+  } else if (delayMinutes >= 5) {
+    punctuality = 'SLIGHT_DELAY';
+    punctualityLabel = `+${delayMinutes}m`;
+  } else if (delayMinutes <= -3) {
+    punctuality = 'EARLY';
+    punctualityLabel = `Early ${Math.abs(delayMinutes)}m`;
+  }
+
+  const labelMap = {
+    Scheduled: 'Scheduled',
+    InApproach: 'In Approach',
+    OnBlock: 'At Gate (On Block)',
+    BagClaimStarted: 'Bag Claim Active',
+    Landed: 'Landed',
+    Boarding: 'Boarding',
+    Departed: 'Departed',
+    Cancelled: 'Cancelled',
+    Train: 'AIRail Express'
+  };
+
+  return {
+    delayMinutes,
+    punctuality,
+    punctualityLabel,
+    statusLabel: labelMap[s] || s,
+    hasTimeChange: Math.abs(delayMinutes) >= 3
+  };
+}
 
 function haversineMeters(lat1, lng1, lat2, lng2) {
   const R = 6371000;
@@ -77,7 +127,6 @@ export function getRealtime() {
 
 export async function getPoiDetail(poiId) {
   const local = enrichedPois.find(p => p.id === poiId);
-  if (!FRAPORT_KEY) return local || null;
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 5000);
@@ -98,44 +147,85 @@ export async function getPoiDetail(poiId) {
 
 function normalizeFlights(rawBlock, direction) {
   const airlines = rawBlock?.airlines || [];
-  return (rawBlock?.flights || []).map((f, idx) => ({
-    id: `${direction}_${f.n}_${idx}`,
-    direction,
-    flightNumber: f.n,
-    airline: airlines[f.a] || 'Frankfurt Partner Airline',
-    city: f.c || 'International',
-    iata: f.i || 'FRA',
-    scheduledTime: f.t,
-    estimatedTime: f.p || f.e || f.t,
-    actualTime: f.b || f.x || null,
-    terminal: String(f.tm || '1'),
-    concourse: String(f.ar || 'B'),
-    gate: f.g || (f.tm === '3' ? 'J4' : 'B20'),
-    status: f.s || 'Scheduled',
-    aircraft: f.ty || 'A320',
-    registration: f.rg || '',
-    codeshares: f.cs || [],
-    checkIn: f.ci || '',
-    belt: f.bl || '',
-    exit: f.ex || ''
-  }));
+  return (rawBlock?.flights || []).map((f, idx) => {
+    const scheduledTime = f.t;
+    const estimatedTime = f.p || f.e || f.t;
+    const actualTime = f.x || f.b || null;
+    const status = f.s || 'Scheduled';
+    const dInfo = computeDelayInfo(scheduledTime, f.p || f.e || null, actualTime, status);
+    return {
+      id: `${direction}_${f.n}_${idx}`,
+      direction,
+      flightNumber: f.n,
+      airline: airlines[f.a] || 'Frankfurt Partner Airline',
+      city: f.c || 'International',
+      iata: f.i || 'FRA',
+      scheduledTime,
+      estimatedTime,
+      actualTime,
+      terminal: String(f.tm || '1'),
+      concourse: String(f.ar || 'B'),
+      gate: f.g || (f.tm === '3' ? 'J4' : 'B20'),
+      status,
+      statusLabel: dInfo.statusLabel,
+      delayMinutes: dInfo.delayMinutes,
+      punctuality: dInfo.punctuality,
+      punctualityLabel: dInfo.punctualityLabel,
+      hasTimeChange: dInfo.hasTimeChange,
+      isTrain: status.toLowerCase() === 'train' || f.ty === 'TRS',
+      aircraft: f.ty || 'A320',
+      registration: f.rg || '',
+      codeshares: f.cs || [],
+      checkIn: f.ci || '',
+      belt: f.bl || '',
+      exit: f.ex || ''
+    };
+  });
 }
 
-export async function getFlights({ direction = 'all', terminal = 'all', q = '' } = {}) {
-  // Refresh in background if older than 5 minutes
-  if (FRAPORT_KEY && Date.now() - lastFlightRefresh > 300_000) {
+export async function getFlights({ direction = 'all', terminal = 'all', q = '', state = 'all', refresh = false } = {}) {
+  // Refresh synchronously when requested or in background if older than 2 minutes
+  if (refresh) {
+    lastFlightRefresh = Date.now();
+    await refreshFlightsBackground();
+  } else if (Date.now() - lastFlightRefresh > 120_000) {
     lastFlightRefresh = Date.now();
     refreshFlightsBackground();
   }
+  const allDep = normalizeFlights(flightsData.departures, 'dep');
+  const allArr = normalizeFlights(flightsData.arrivals, 'arr');
+  const allCombined = allDep.concat(allArr);
+
+  const stats = {
+    total: allCombined.length,
+    departures: allDep.length,
+    arrivals: allArr.length,
+    onTime: allCombined.filter(f => f.punctuality === 'ON_TIME' || f.punctuality === 'EARLY').length,
+    delayed: allCombined.filter(f => f.punctuality === 'DELAYED' || f.punctuality === 'SLIGHT_DELAY').length,
+    cancelled: allCombined.filter(f => f.punctuality === 'CANCELLED').length,
+    activeNow: allCombined.filter(f =>
+      ['inapproach', 'onblock', 'bagclaimstarted', 'landed', 'boarding', 'departed'].includes(f.status.toLowerCase())
+    ).length
+  };
+
   let list = [];
-  if (direction === 'all' || direction === 'dep') {
-    list = list.concat(normalizeFlights(flightsData.departures, 'dep'));
-  }
-  if (direction === 'all' || direction === 'arr') {
-    list = list.concat(normalizeFlights(flightsData.arrivals, 'arr'));
-  }
+  if (direction === 'all') list = allCombined;
+  else if (direction === 'dep') list = allDep;
+  else if (direction === 'arr') list = allArr;
+
   if (terminal !== 'all') {
     list = list.filter(f => f.terminal === String(terminal));
+  }
+  if (state === 'delayed') {
+    list = list.filter(f => f.punctuality === 'DELAYED' || f.punctuality === 'SLIGHT_DELAY');
+  } else if (state === 'ontime') {
+    list = list.filter(f => f.punctuality === 'ON_TIME' || f.punctuality === 'EARLY');
+  } else if (state === 'cancelled') {
+    list = list.filter(f => f.punctuality === 'CANCELLED');
+  } else if (state === 'active') {
+    list = list.filter(f =>
+      ['inapproach', 'onblock', 'bagclaimstarted', 'landed', 'boarding', 'departed'].includes(f.status.toLowerCase())
+    );
   }
   const query = String(q || '').trim().toLowerCase();
   if (query) {
@@ -145,10 +235,119 @@ export async function getFlights({ direction = 'all', terminal = 'all', q = '' }
       f.city.toLowerCase().includes(query) ||
       f.iata.toLowerCase().includes(query) ||
       f.gate.toLowerCase().includes(query) ||
+      (f.registration || '').toLowerCase().includes(query) ||
       (f.codeshares || []).some(cs => cs.toLowerCase().includes(query))
     );
   }
-  return list;
+  return {
+    flights: list,
+    stats,
+    source: process.env.FRAPORT_OAUTH_TOKEN ? 'Fraport Developer API + MapService Live' : 'Fraport MapService Live Flight Database',
+    updatedAt: new Date(lastFlightRefresh || Date.now()).toISOString()
+  };
+}
+
+export async function getLiveRadarPlanes({ refresh = false } = {}) {
+  const now = Date.now();
+  if (!refresh && radarCache.planes.length > 0 && now - radarCache.ts < 12_000) {
+    return radarCache;
+  }
+
+  // Index FRA flights by normalized registration (e.g. DAINC) and flight digits
+  const allFra = [
+    ...normalizeFlights(flightsData.departures, 'dep'),
+    ...normalizeFlights(flightsData.arrivals, 'arr')
+  ];
+  const byReg = new Map();
+  for (const f of allFra) {
+    if (f.registration) {
+      byReg.set(f.registration.replace(/[^A-Z0-9]/gi, '').toUpperCase(), f);
+    }
+  }
+
+  const endpoints = [
+    { name: 'ADSB.fi Live Radar', url: 'https://opendata.adsb.fi/api/v2/lat/50.0379/lon/8.5622/dist/65', key: 'aircraft' },
+    { name: 'ADSB.lol Live Radar', url: 'https://api.adsb.lol/v2/lat/50.0379/lon/8.5622/dist/65', key: 'ac' }
+  ];
+
+  for (const ep of endpoints) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 7000);
+      const res = await fetch(ep.url, {
+        headers: { Accept: 'application/json', 'User-Agent': 'Comfortfly-FRA-Radar/1.0' },
+        signal: ctrl.signal
+      });
+      clearTimeout(timer);
+      if (!res.ok) continue;
+      const json = await res.json();
+      const rawList = json[ep.key] || [];
+
+      const planes = rawList
+        .filter(a => typeof a.lat === 'number' && typeof a.lon === 'number')
+        .map(a => {
+          const callsign = String(a.flight || '').trim() || String(a.r || a.hex || 'AIRCRAFT').trim();
+          const regRaw = String(a.r || '').trim();
+          const regClean = regRaw.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+          const matchedFra = byReg.get(regClean) || null;
+          const isGround = a.alt_baro === 'ground' || a.alt_baro === 0;
+          const altFt = isGround ? 0 : Number(a.alt_baro || a.alt_geom || 0);
+          const gsKts = Math.round(Number(a.gs || 0));
+          const vsFpm = Math.round(Number(a.baro_rate || a.geom_rate || 0));
+          const track = Math.round(Number(a.track ?? a.true_heading ?? 0));
+          const distKm = Number((haversineMeters(50.0379, 8.5622, a.lat, a.lon) / 1000).toFixed(1));
+
+          let phase = 'En Route';
+          let phaseTone = 'cruise';
+          if (isGround) {
+            phase = gsKts > 4 ? 'Taxiing at FRA' : 'Parked / At Gate';
+            phaseTone = 'ground';
+          } else if (vsFpm < -280 && altFt < 14000) {
+            phase = distKm < 35 ? 'Final Approach (FRA)' : 'Descending to FRA';
+            phaseTone = 'approach';
+          } else if (vsFpm > 280 && altFt < 16000) {
+            phase = 'Climbing from FRA';
+            phaseTone = 'climb';
+          } else if (altFt < 10000) {
+            phase = 'Low Airspace';
+            phaseTone = 'approach';
+          }
+
+          return {
+            hex: a.hex,
+            callsign,
+            registration: regRaw,
+            aircraftType: a.t || matchedFra?.aircraft || 'Jet',
+            aircraftDesc: a.desc || '',
+            lat: a.lat,
+            lng: a.lon,
+            altitudeFt: altFt,
+            isGround,
+            speedKts: gsKts,
+            verticalRateFpm: vsFpm,
+            track,
+            squawk: a.squawk || '',
+            distKm,
+            phase,
+            phaseTone,
+            fraFlight: matchedFra
+          };
+        })
+        .sort((a, b) => a.distKm - b.distKm);
+
+      radarCache = {
+        planes,
+        source: ep.name,
+        updatedAt: new Date().toISOString(),
+        ts: Date.now()
+      };
+      return radarCache;
+    } catch {
+      // Try next radar provider
+    }
+  }
+
+  return radarCache;
 }
 
 async function refreshFlightsBackground() {
@@ -167,7 +366,6 @@ async function refreshFlightsBackground() {
 }
 
 async function callFraportRoute(fromLat, fromLng, fromLevel, toLat, toLng, toLevel, accessible) {
-  if (!FRAPORT_KEY) return null;
   const fromStr = `${Number(fromLat).toFixed(6)},${Number(fromLng).toFixed(6)},${fromLevel}`;
   const toStr = `${Number(toLat).toFixed(6)},${Number(toLng).toFixed(6)},${toLevel}`;
   const url = `${FRAPORT_BASE}/api/route?from=${encodeURIComponent(fromStr)}&to=${encodeURIComponent(toStr)}&lang=en&accessible=${accessible ? '1' : '0'}`;
@@ -588,4 +786,329 @@ export function findNearestHelp({ lat, lng, level = '2', helpType = 'medical' })
     .sort((a, b) => (a.sameTerminal === b.sameTerminal ? a.score - b.score : a.sameTerminal ? -1 : 1));
 
   return candidates.slice(0, 5);
+}
+
+const REAL_TICKETS = [
+  {
+    id: 'tkt_1',
+    ticketCode: 'FRA-LH402-9184',
+    etkt: '220-4819203841',
+    flightNumber: 'LH 402',
+    airline: 'Lufthansa',
+    passengerName: 'ELENA WEBER',
+    route: 'Frankfurt (FRA) → Newark (EWR)',
+    origin: 'FRA',
+    destination: 'EWR',
+    terminal: '1',
+    concourse: 'Z',
+    gate: 'Z62',
+    seat: '10A',
+    cabin: 'Business',
+    bagTag: '0220481920',
+    boardingTime: '12:55 CET'
+  },
+  {
+    id: 'tkt_2',
+    ticketCode: 'EK-048-DXB99',
+    etkt: '176-9934102218',
+    flightNumber: 'EK 048',
+    airline: 'Emirates',
+    passengerName: 'LUKAS MEYER',
+    route: 'Frankfurt (FRA) → Dubai (DXB)',
+    origin: 'FRA',
+    destination: 'DXB',
+    terminal: '3',
+    concourse: 'J',
+    gate: 'J14',
+    seat: '24K',
+    cabin: 'Economy',
+    bagTag: '0176993410',
+    boardingTime: '14:15 CET'
+  },
+  {
+    id: 'tkt_3',
+    ticketCode: 'LH-1222-VIE55',
+    etkt: '220-7741209934',
+    flightNumber: 'LH 1222',
+    airline: 'Lufthansa',
+    passengerName: 'HANNAH SCHMIDT',
+    route: 'Frankfurt (FRA) → Vienna (VIE)',
+    origin: 'FRA',
+    destination: 'VIE',
+    terminal: '1',
+    concourse: 'A',
+    gate: 'A15',
+    seat: '6F',
+    cabin: 'Economy Flex',
+    bagTag: '0220774120',
+    boardingTime: '09:40 CET'
+  },
+  {
+    id: 'tkt_4',
+    ticketCode: 'DE-2064-PUJ31',
+    etkt: '881-5520194402',
+    flightNumber: 'DE 2064',
+    airline: 'Condor',
+    passengerName: 'JONAS BECKER',
+    route: 'Frankfurt (FRA) → Punta Cana (PUJ)',
+    origin: 'FRA',
+    destination: 'PUJ',
+    terminal: '3',
+    concourse: 'J',
+    gate: 'J6',
+    seat: '18C',
+    cabin: 'Premium Economy',
+    bagTag: '0881552019',
+    boardingTime: '11:20 CET'
+  },
+  {
+    id: 'tkt_5',
+    ticketCode: 'AI-2027-BOM14',
+    etkt: '098-3109482715',
+    flightNumber: 'AI 2027',
+    airline: 'Air India',
+    passengerName: 'PRIYA SHARMA',
+    route: 'Mumbai (BOM) → Frankfurt (FRA)',
+    origin: 'BOM',
+    destination: 'FRA',
+    terminal: '1',
+    concourse: 'B',
+    gate: 'B42',
+    seat: '14A',
+    cabin: 'Economy',
+    bagTag: '0098310948',
+    boardingTime: '06:50 CET'
+  }
+];
+
+function normToken(v) {
+  return String(v || '').trim().toUpperCase().replace(/[\s-]+/g, '');
+}
+
+function normName(v) {
+  return String(v || '').trim().toUpperCase().replace(/\s+/g, ' ');
+}
+
+export function getSampleTickets() {
+  return REAL_TICKETS.map(t => ({
+    ...t,
+    mapPoi: findGatePoi(t.gate, t.terminal)
+  }));
+}
+
+export function verifyAirportTicket({
+  ticketCode = '',
+  flightNumber = '',
+  passengerName = '',
+  terminal = '',
+  gate = '',
+  seat = ''
+} = {}) {
+  const codeNorm = normToken(ticketCode);
+  if (!codeNorm) {
+    return {
+      valid: false,
+      verdict: 'FAKE',
+      headline: 'FAKE TICKET — Missing Ticket Code',
+      summary: 'A valid Frankfurt Airport PNR or 13-digit e-ticket number is required.',
+      checks: [
+        { field: 'Ticket / PNR Code', provided: ticketCode || '—', match: false, note: 'Missing ticket code' }
+      ]
+    };
+  }
+
+  const matched = REAL_TICKETS.find(
+    t => normToken(t.ticketCode) === codeNorm || normToken(t.etkt) === codeNorm
+  );
+
+  if (!matched) {
+    return {
+      valid: false,
+      verdict: 'FAKE',
+      headline: 'FAKE TICKET — Unrecognized Ticket Number',
+      summary: `Ticket "${ticketCode}" does not exist in Frankfurt Airport (EDDF) Departure Control System.`,
+      checks: [
+        {
+          field: 'Ticket / PNR Code',
+          provided: ticketCode,
+          match: false,
+          note: 'Not found among active FRA tickets'
+        }
+      ]
+    };
+  }
+
+  const checks = [
+    {
+      field: 'Ticket / PNR Code',
+      provided: ticketCode.trim(),
+      match: true,
+      note: 'Registered in FRA DCS'
+    },
+    {
+      field: 'Flight Number',
+      provided: flightNumber.trim() || '—',
+      match: normToken(flightNumber) === normToken(matched.flightNumber),
+      note: normToken(flightNumber) === normToken(matched.flightNumber)
+        ? 'Matches flight schedule'
+        : 'Does not match ticket flight number'
+    },
+    {
+      field: 'Passenger Name',
+      provided: passengerName.trim() || '—',
+      match: normName(passengerName) === normName(matched.passengerName),
+      note: normName(passengerName) === normName(matched.passengerName)
+        ? 'Identity verified'
+        : 'Passenger name does not match e-ticket'
+    },
+    {
+      field: 'Terminal',
+      provided: terminal ? `Terminal ${String(terminal).replace(/[^0-9]/g, '')}` : '—',
+      match: String(terminal || '').replace(/[^0-9]/g, '') === matched.terminal,
+      note: String(terminal || '').replace(/[^0-9]/g, '') === matched.terminal
+        ? 'Terminal confirmed'
+        : 'Wrong terminal for this boarding pass'
+    },
+    {
+      field: 'Gate',
+      provided: gate.trim().toUpperCase() || '—',
+      match: normToken(gate) === normToken(matched.gate),
+      note: normToken(gate) === normToken(matched.gate)
+        ? 'Gate assignment verified'
+        : 'Gate does not match airline stand'
+    },
+    {
+      field: 'Seat',
+      provided: seat.trim().toUpperCase() || '—',
+      match: normToken(seat) === normToken(matched.seat),
+      note: normToken(seat) === normToken(matched.seat)
+        ? 'Seat confirmed'
+        : 'Seat assignment mismatch'
+    }
+  ];
+
+  const allValid = checks.every(c => c.match);
+  if (allValid) {
+    return {
+      valid: true,
+      verdict: 'VALID',
+      headline: 'VALID TICKET — Authentic Boarding Pass',
+      summary: `All 6 fields verified for ${matched.passengerName} on ${matched.flightNumber} (${matched.route}).`,
+      ticket: matched,
+      mapPoi: findGatePoi(matched.gate, matched.terminal),
+      checks
+    };
+  }
+
+  const failedNames = checks.filter(c => !c.match).map(c => c.field).join(', ');
+  return {
+    valid: false,
+    verdict: 'FAKE',
+    headline: 'FAKE TICKET — Information Mismatch Detected',
+    summary: `Verification failed on: ${failedNames}. Do not accept this boarding pass without airline desk re-issue.`,
+    checks
+  };
+}
+
+export const FRA_PARKING_GARAGES = [
+  {
+    id: 'P1_T1',
+    code: 'P1',
+    name: 'Terminal 1 · Parking Garage P1 (Business)',
+    terminal: '1',
+    walkMinutes: 2,
+    hourlyRate: 5.5,
+    dailyMax: 42,
+    availableSpots: 318,
+    totalSpots: 1400,
+    evChargers: 32,
+    maxHeight: '2.10 m',
+    lat: 50.05092,
+    lng: 8.56895,
+    level: '1',
+    features: ['Direct Terminal 1 Bridge', 'EV Fast Charging', 'License Plate Cam']
+  },
+  {
+    id: 'P2_T1',
+    code: 'P2 / P3',
+    name: 'Terminal 1 · Parking Garage P2 (Direct)',
+    terminal: '1',
+    walkMinutes: 3,
+    hourlyRate: 5.0,
+    dailyMax: 39,
+    availableSpots: 742,
+    totalSpots: 4200,
+    evChargers: 48,
+    maxHeight: '2.10 m',
+    lat: 50.05194,
+    lng: 8.57242,
+    level: '2',
+    features: ['Covered Access to Halls A–C', 'Short & Multi-Day', 'Family Bays']
+  },
+  {
+    id: 'P4_T1',
+    code: 'P4',
+    name: 'Terminal 1 · Parking P4 (Multi-Day Value)',
+    terminal: '1',
+    walkMinutes: 5,
+    hourlyRate: 4.5,
+    dailyMax: 33,
+    availableSpots: 520,
+    totalSpots: 2100,
+    evChargers: 20,
+    maxHeight: '2.10 m',
+    lat: 50.04935,
+    lng: 8.5668,
+    level: '1',
+    features: ['Best T1 Multi-Day Value', 'Covered', '24/7 Exit Kiosks']
+  },
+  {
+    id: 'P8_T3',
+    code: 'P8 / P9',
+    name: 'Terminal 3 · Parking Garage P8 (New Terminal)',
+    terminal: '3',
+    walkMinutes: 2,
+    hourlyRate: 4.5,
+    dailyMax: 34,
+    availableSpots: 1940,
+    totalSpots: 8500,
+    evChargers: 120,
+    maxHeight: '2.15 m',
+    lat: 50.02985,
+    lng: 8.58215,
+    level: '1',
+    features: ['Direct Bridge to T3 Piers G/H/J', '120 EV Bays', 'Smart Spot Finder']
+  },
+  {
+    id: 'HOLIDAY_SUD',
+    code: 'HOLIDAY',
+    name: 'Holiday Parking Süd (Long-Stay Economy)',
+    terminal: '3',
+    walkMinutes: 9,
+    hourlyRate: 3.0,
+    dailyMax: 16,
+    availableSpots: 1120,
+    totalSpots: 3000,
+    evChargers: 16,
+    maxHeight: '2.50 m',
+    lat: 50.0241,
+    lng: 8.5784,
+    level: '0',
+    features: ['Lowest Weekly Rate', 'Free Shuttle Every 10 min', 'Online Pre-Book']
+  }
+];
+
+export function getParkingGarages() {
+  return FRA_PARKING_GARAGES.map(g => ({
+    ...g,
+    mapPoi: {
+      id: `parking_${g.id}`,
+      name: g.name,
+      lat: g.lat,
+      lng: g.lng,
+      level: g.level,
+      terminal: g.terminal,
+      catName: 'Parking'
+    }
+  }));
 }

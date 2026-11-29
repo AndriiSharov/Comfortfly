@@ -1,8 +1,12 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
-  Map, Plane, Luggage, ShieldCheck, Building2, UserCheck, AlertTriangle,
-  Sparkles, Menu, X, Home
+  Map, Plane, Luggage, ShieldCheck, Building2, AlertTriangle,
+  Menu, X, Home, Sun, Moon, Ticket, CarFront, Sparkles, PackageSearch
 } from 'lucide-react';
+import ComfortflyLogo from './ComfortflyLogo.jsx';
+import UserAvatar from './UserAvatar.jsx';
+import LanguageSwitcher from './LanguageSwitcher.jsx';
 
 export default function Navbar({
   activeTab,
@@ -10,75 +14,49 @@ export default function Navbar({
   onOpenSos,
   onReplayIntro,
   user,
-  savedFlightsCount = 0
+  savedFlightsCount = 0,
+  theme = 'light',
+  onToggleTheme,
+  visible = true
 }) {
+  const { t } = useTranslation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const isDark = theme === 'dark';
 
   const navItems = [
-    { id: 'home', label: 'Overview', icon: Home },
-    { id: 'map', label: 'Airport Map', icon: Map, badge: 'Live' },
-    { id: 'flights', label: 'Flights', icon: Plane },
-    { id: 'luggage', label: 'Luggage Status', icon: Luggage },
-    { id: 'passport', label: 'Passport Control', icon: ShieldCheck },
-    { id: 'terminals', label: 'Terminals', icon: Building2 },
-    {
-      id: 'cabinet',
-      label: user ? `Cabinet (${user.name.split(' ')[0]})` : 'FRA-ID Cabinet',
-      icon: UserCheck,
-      badge: savedFlightsCount > 0 ? String(savedFlightsCount) : null
-    }
+    { id: 'home', label: t('nav.overview'), icon: Home },
+    { id: 'map', label: t('nav.map'), icon: Map },
+    { id: 'flights', label: t('nav.flights'), icon: Plane },
+    { id: 'luggage', label: t('nav.luggage'), icon: Luggage },
+    { id: 'lost-found', label: t('nav.lostFound'), icon: PackageSearch },
+    { id: 'parking', label: t('nav.parking'), icon: CarFront },
+    { id: 'tickets', label: t('nav.tickets'), icon: Ticket },
+    { id: 'passport', label: t('nav.passport'), icon: ShieldCheck },
+    { id: 'terminals', label: t('nav.terminals'), icon: Building2 }
   ];
 
   return (
-    <header className="sticky top-0 z-50 bg-[#00001d]/95 backdrop-blur-md text-white border-b border-white/10 shadow-lg">
-      {/* Top utility strip matching frankfurt-airport.com */}
-      <div className="bg-[#050b2e] border-b border-white/10 text-[11px] sm:text-xs text-slate-300">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-1.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 overflow-x-auto whitespace-nowrap">
-            <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              FRA Operations Normal · Terminal 1 &amp; New Terminal 3 Open
-            </span>
-            <span className="hidden md:inline text-slate-500">|</span>
-            <span className="hidden md:inline text-slate-300">Terminal 2 Closed (Airlines relocated to Terminal 3)</span>
-          </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              onClick={onReplayIntro}
-              className="inline-flex items-center gap-1 text-sky-300 hover:text-white transition cursor-pointer font-medium"
-              title="Replay Plane & Clouds Launch Intro"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Replay Sky Intro</span>
-            </button>
-            <span className="text-slate-600">|</span>
-            <span className="text-amber-300 font-mono-code font-semibold">FRA / EDDF</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Nav Bar */}
+    <header
+      className={`fixed top-0 inset-x-0 z-50 backdrop-blur-md border-b transition-all duration-500 ease-out ${
+        visible
+          ? 'translate-y-0 opacity-100 pointer-events-auto'
+          : '-translate-y-full opacity-0 pointer-events-none'
+      } ${
+        isDark
+          ? 'bg-[#0c1726]/95 text-[#efede8] border-[#253b59]'
+          : 'bg-[#fdfcfa]/95 text-[#162236] border-[#dedad0]'
+      }`}
+    >
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-        {/* Brand Logo */}
         <button
           onClick={() => onSelectTab('home')}
-          className="flex items-center gap-3 text-left group cursor-pointer shrink-0"
+          className="text-left cursor-pointer shrink-0 transition-opacity hover:opacity-85"
         >
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 text-[#00001d] flex items-center justify-center font-display font-extrabold text-sm tracking-tight shadow-md group-hover:scale-105 transition">
-            FRA
-          </div>
-          <div>
-            <div className="font-display font-bold text-base sm:text-lg leading-tight tracking-tight text-white">
-              Frankfurt Airport
-            </div>
-            <div className="text-[11px] text-sky-300/90 leading-tight hidden sm:block">
-              Interactive Terminal Portal &amp; Navigation
-            </div>
-          </div>
+          <ComfortflyLogo variant={isDark ? 'light' : 'dark'} subtitle="Frankfurt · T1 & T3" />
         </button>
 
-        {/* Desktop Links */}
-        <nav className="hidden xl:flex items-center gap-1">
+        {/* Minimal Single-Line Navigation */}
+        <nav className="hidden lg:flex items-center gap-0.5 overflow-x-auto">
           {navItems.map(item => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -86,51 +64,97 @@ export default function Navbar({
               <button
                 key={item.id}
                 onClick={() => onSelectTab(item.id)}
-                className={`px-3.5 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-2 transition cursor-pointer ${
+                className={`px-3 py-2 rounded-lg text-[13px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
                   active
-                    ? 'bg-[#2f6fc4] text-white shadow-sm'
-                    : 'text-slate-200 hover:text-white hover:bg-white/10'
+                    ? isDark
+                      ? 'bg-[#244b85] text-white'
+                      : 'bg-[#081f5c] text-white'
+                    : isDark
+                    ? 'text-slate-300 hover:text-white hover:bg-white/8'
+                    : 'text-slate-600 hover:text-[#081f5c] hover:bg-[#efece5]'
                 }`}
               >
-                <Icon className="w-4 h-4 shrink-0" />
+                <Icon className="w-3.5 h-3.5 shrink-0 opacity-85" />
                 <span>{item.label}</span>
-                {item.badge && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                      active ? 'bg-white/25 text-white' : 'bg-amber-400 text-[#00001d]'
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
-                )}
               </button>
             );
           })}
         </nav>
 
-        {/* Right Actions: SOS Emergency + Mobile Menu */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* Quiet Right Controls: Language + Theme + Single Compact SOS + Profile */}
+        <div className="flex items-center gap-2 shrink-0">
+          <LanguageSwitcher theme={theme} compact />
+
+          <button
+            onClick={onToggleTheme}
+            title={isDark ? t('nav.switchToLight') : t('nav.switchToDark')}
+            aria-label="Toggle theme"
+            className={`w-8 h-8 rounded-lg border flex items-center justify-center transition cursor-pointer ${
+              isDark
+                ? 'bg-[#172a44] border-[#253b59] text-[#c9a059] hover:bg-[#1e3554]'
+                : 'bg-[#efece5] border-[#dedad0] text-[#1d4078] hover:bg-[#e6e2d8]'
+            }`}
+          >
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+
           <button
             onClick={onOpenSos}
-            className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-lg shadow-red-900/40 ring-2 ring-red-400/50 transition cursor-pointer"
+            title={t('nav.sosTitle')}
+            className="h-8 px-2.5 rounded-lg bg-[#b93838] hover:bg-[#9c2b2b] text-white font-semibold text-xs inline-flex items-center gap-1 whitespace-nowrap transition cursor-pointer"
           >
-            <AlertTriangle className="w-4 h-4 animate-pulse" />
-            <span>SOS · Get Help</span>
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            <span>{t('nav.sos')}</span>
+          </button>
+
+          <button
+            onClick={() => onSelectTab('cabinet')}
+            title={user ? t('nav.accountTitle', { name: user.name }) : t('nav.signIn')}
+            className={`flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border transition cursor-pointer whitespace-nowrap ${
+              activeTab === 'cabinet'
+                ? isDark
+                  ? 'bg-[#244b85] border-[#5584c4] text-white'
+                  : 'bg-[#081f5c] border-[#081f5c] text-white'
+                : isDark
+                ? 'bg-[#172a44] hover:bg-[#1e3554] border-[#253b59] text-white'
+                : 'bg-[#efece5] hover:bg-[#e6e2d8] border-[#dedad0] text-[#162236]'
+            }`}
+          >
+            <UserAvatar
+              user={user}
+              sizeClass="w-7 h-7"
+              textSizeClass="text-[11px]"
+              roundedClass="rounded-full"
+            />
+            <span className="hidden sm:inline text-xs font-semibold">
+              {user ? user.name.split(' ')[0] : t('nav.account')}
+            </span>
+            {savedFlightsCount > 0 && (
+              <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full bg-[#c9994a] text-[#0c1726] text-[10px] font-bold leading-none">
+                {savedFlightsCount}
+              </span>
+            )}
           </button>
 
           <button
             onClick={() => setMobileOpen(v => !v)}
-            className="xl:hidden p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
-            aria-label="Toggle Menu"
+            className={`lg:hidden p-1.5 rounded-lg transition cursor-pointer ${
+              isDark ? 'bg-white/10 text-white' : 'bg-[#efece5] text-[#162236]'
+            }`}
+            aria-label={t('nav.toggleMenu')}
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
       </div>
 
-      {/* Tablet/Mobile Horizontal Scroll Strip / Dropdown */}
-      <div className="xl:hidden border-t border-white/10 bg-[#040826]">
-        <div className="max-w-[1440px] mx-auto px-3 py-2 flex items-center gap-1.5 overflow-x-auto">
+      {/* Tablet/Narrow Viewport Horizontal Nav */}
+      <div
+        className={`lg:hidden border-t ${
+          isDark ? 'border-[#253b59] bg-[#0f1d30]' : 'border-[#dedad0] bg-[#efece5]'
+        }`}
+      >
+        <div className="max-w-[1440px] mx-auto px-3 py-1.5 flex items-center gap-1 overflow-x-auto">
           {navItems.map(item => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -141,8 +165,14 @@ export default function Navbar({
                   onSelectTab(item.id);
                   setMobileOpen(false);
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition cursor-pointer ${
-                  active ? 'bg-[#2f6fc4] text-white' : 'text-slate-300 bg-white/5 hover:bg-white/10'
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap inline-flex items-center gap-1.5 transition cursor-pointer ${
+                  active
+                    ? isDark
+                      ? 'bg-[#244b85] text-white'
+                      : 'bg-[#081f5c] text-white'
+                    : isDark
+                    ? 'text-slate-300 hover:bg-white/10'
+                    : 'text-slate-700 hover:bg-white/70'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -154,16 +184,22 @@ export default function Navbar({
       </div>
 
       {mobileOpen && (
-        <div className="xl:hidden bg-[#040826] border-t border-white/10 px-4 py-3 space-y-2">
+        <div
+          className={`lg:hidden border-t px-4 py-2.5 ${
+            isDark ? 'bg-[#0f1d30] border-[#253b59]' : 'bg-[#efece5] border-[#dedad0]'
+          }`}
+        >
           <button
             onClick={() => {
               onReplayIntro();
               setMobileOpen(false);
             }}
-            className="w-full px-3 py-2 rounded-lg bg-white/10 text-left text-xs text-sky-200 flex items-center gap-2"
+            className={`w-full px-3 py-2 rounded-lg text-left text-xs inline-flex items-center gap-2 ${
+              isDark ? 'bg-white/8 text-slate-200' : 'bg-white text-[#162236]'
+            }`}
           >
-            <Sparkles className="w-4 h-4" />
-            Replay Plane &amp; Clouds Intro Animation
+            <Sparkles className="w-3.5 h-3.5" />
+            {t('nav.replayIntro')}
           </button>
         </div>
       )}

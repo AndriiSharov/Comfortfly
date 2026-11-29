@@ -1,7 +1,9 @@
 node_modules/
-client/dist/
 .env
-.env.*
-!.env.example
-/server/data/fra_db.json
-/server/data/fra_db.json.tmp
+client/dist/
+client/dist-apk/
+server/data/fra_db.json
+server/data/fra.db
+server/data/fra.db-shm
+server/data/fra.db-wal
+*.log

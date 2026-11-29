@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import maplibregl from 'maplibre-gl';
 import {
   Search, Navigation, LocateFixed, MapPin, Layers, Accessibility,
@@ -18,30 +19,30 @@ const LEVELS = [
 
 const LEVEL_TO_FILTER = Object.fromEntries(LEVELS.map(l => [l.label, l.f]));
 
-const QUICK_SPOTS = [
-  { label: 'Regional Train Station (T1 · U1)', lat: 50.051166, lng: 8.571503, level: 'U1', terminal: '1' },
-  { label: 'Long-Distance Train Station (T1 · Lvl 3)', lat: 50.052936, lng: 8.569758, level: '3', terminal: '1' },
-  { label: 'Terminal 1 Check-In Hall B (Lvl 2)', lat: 50.050686, lng: 8.57172, level: '2', terminal: '1' },
-  { label: 'Terminal 1 Arrivals / Baggage B (Lvl 1)', lat: 50.05076, lng: 8.571908, level: '1', terminal: '1' },
-  { label: 'Terminal 3 Check-In Hall J (Lvl 3)', lat: 50.029146, lng: 8.581485, level: '3', terminal: '3' },
-  { label: 'Terminal 3 Arrivals / Belts 71-78 (Lvl 1)', lat: 50.028842, lng: 8.58192, level: '1', terminal: '3' },
-  { label: 'SkyLine Station Terminal 1 (Lvl 3)', lat: 50.051569, lng: 8.572621, level: '3', terminal: '1' },
-  { label: 'SkyLine Station Terminal 3 (Lvl 3)', lat: 50.028376, lng: 8.582567, level: '3', terminal: '3' }
+const QUICK_SPOT_META = [
+  { key: 'regionalTrain', lat: 50.051166, lng: 8.571503, level: 'U1', terminal: '1' },
+  { key: 'longDistanceTrain', lat: 50.052936, lng: 8.569758, level: '3', terminal: '1' },
+  { key: 't1CheckIn', lat: 50.050686, lng: 8.57172, level: '2', terminal: '1' },
+  { key: 't1Arrivals', lat: 50.05076, lng: 8.571908, level: '1', terminal: '1' },
+  { key: 't3CheckIn', lat: 50.029146, lng: 8.581485, level: '3', terminal: '3' },
+  { key: 't3Arrivals', lat: 50.028842, lng: 8.58192, level: '1', terminal: '3' },
+  { key: 'skylineT1', lat: 50.051569, lng: 8.572621, level: '3', terminal: '1' },
+  { key: 'skylineT3', lat: 50.028376, lng: 8.582567, level: '3', terminal: '3' }
 ];
 
-const CAT_FILTERS = [
-  { id: 'all', label: 'All Mini Items', color: '#2563eb' },
-  { id: 'gate', label: 'Gates', color: '#1d4ed8' },
-  { id: 'wc', label: 'Toilets & Baby', color: '#0d9488' },
-  { id: 'water', label: 'Water & Care', color: '#0284c7' },
-  { id: 'vertical', label: 'Lifts & Escalators', color: '#4f46e5' },
-  { id: 'border', label: 'Passport & Security', color: '#d97706' },
-  { id: 'baggage', label: 'Baggage', color: '#7c3aed' },
-  { id: 'food', label: 'Eat & Drink', color: '#ea580c' },
-  { id: 'shop', label: 'Shops & Pharmacy', color: '#db2777' },
-  { id: 'lounge', label: 'Lounges', color: '#0f172a' },
-  { id: 'help', label: 'Medical, Police & Info', color: '#dc2626' },
-  { id: 'transit', label: 'Train, Bus & SkyLine', color: '#16a34a' }
+const CAT_FILTER_META = [
+  { id: 'all', color: '#2563eb' },
+  { id: 'gate', color: '#1d4ed8' },
+  { id: 'wc', color: '#0d9488' },
+  { id: 'water', color: '#0284c7' },
+  { id: 'vertical', color: '#4f46e5' },
+  { id: 'border', color: '#d97706' },
+  { id: 'baggage', color: '#7c3aed' },
+  { id: 'food', color: '#ea580c' },
+  { id: 'shop', color: '#db2777' },
+  { id: 'lounge', color: '#0f172a' },
+  { id: 'help', color: '#dc2626' },
+  { id: 'transit', color: '#16a34a' }
 ];
 
 function classifyPoiFilter(p) {
@@ -62,7 +63,7 @@ function classifyPoiFilter(p) {
 }
 
 function colorForGroup(group) {
-  return CAT_FILTERS.find(c => c.id === group)?.color || '#475569';
+  return CAT_FILTER_META.find(c => c.id === group)?.color || '#475569';
 }
 
 function shortBadge(p, group) {
@@ -107,10 +108,15 @@ export default function AirportMap({
   externalOrigin = null,
   externalRoute = null,
   sosPickNonce = 0,
+  defaultHomeLocation = null,
+  defaultAccessible = false,
   onClearExternalRoute,
   onOpenSosWithLocation,
   onPickLocationForSos
 }) {
+  const { t } = useTranslation();
+  const QUICK_SPOTS = QUICK_SPOT_META.map(s => ({ ...s, label: t(`map.quickSpots.${s.key}`) }));
+  const CAT_FILTERS = CAT_FILTER_META.map(c => ({ ...c, label: t(`map.categories.${c.id}`) }));
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
   const markersRef = useRef([]);
@@ -130,16 +136,35 @@ export default function AirportMap({
 
   // Navigation ("Go from My Location -> Wanted")
   const [myLocation, setMyLocation] = useState({
-    label: 'Terminal 1 Check-In Hall B (Lvl 2)',
-    lat: 50.050686,
-    lng: 8.57172,
-    level: '2',
+    label: defaultHomeLocation?.label || 'Terminal 1 Check-In Hall B (Lvl 2)',
+    lat: defaultHomeLocation?.lat || 50.050686,
+    lng: defaultHomeLocation?.lng || 8.57172,
+    level: defaultHomeLocation?.level || '2',
     isGps: false
   });
   const [wantedDest, setWantedDest] = useState(null);
-  const [fromSearch, setFromSearch] = useState('Terminal 1 Check-In Hall B (Lvl 2)');
+  const [fromSearch, setFromSearch] = useState(
+    defaultHomeLocation?.label || 'Terminal 1 Check-In Hall B (Lvl 2)'
+  );
   const [toSearch, setToSearch] = useState('');
-  const [accessible, setAccessible] = useState(false);
+  const [accessible, setAccessible] = useState(Boolean(defaultAccessible));
+
+  useEffect(() => {
+    setAccessible(Boolean(defaultAccessible));
+  }, [defaultAccessible]);
+
+  useEffect(() => {
+    if (defaultHomeLocation?.lat && defaultHomeLocation?.lng && !externalOrigin) {
+      setMyLocation({
+        label: defaultHomeLocation.label,
+        lat: defaultHomeLocation.lat,
+        lng: defaultHomeLocation.lng,
+        level: defaultHomeLocation.level || '2',
+        isGps: false
+      });
+      setFromSearch(defaultHomeLocation.label);
+    }
+  }, [defaultHomeLocation?.label, defaultHomeLocation?.lat, defaultHomeLocation?.lng, defaultHomeLocation?.level, externalOrigin]);
   const [routeResult, setRouteResult] = useState(null);
   const [routeLoading, setRouteLoading] = useState(false);
   const [pickMode, setPickMode] = useState(null); // null | 'from' | 'to' | 'sos'
@@ -367,7 +392,7 @@ export default function AirportMap({
         const term = lat < 50.039 ? '3' : '1';
         if (mode === 'from') {
           const loc = {
-            label: `Picked Spot · Terminal ${term} (Level ${lvl})`,
+            label: t('map.pickedSpot', { term, lvl }),
             lat,
             lng,
             level: lvl,
@@ -379,7 +404,7 @@ export default function AirportMap({
         } else if (mode === 'to') {
           const dest = {
             id: 'custom_dest',
-            name: `Pinned Destination · Terminal ${term} (Level ${lvl})`,
+            name: t('map.pinnedDestination', { term, lvl }),
             lat,
             lng,
             level: lvl,
@@ -392,7 +417,7 @@ export default function AirportMap({
         } else if (mode === 'sos') {
           setPickMode(null);
           onPickLocationForSos?.({
-            label: `Map Pin · Terminal ${term} (Level ${lvl})`,
+            label: t('map.mapPin', { term, lvl }),
             terminal: term,
             level: lvl,
             lat,
@@ -646,7 +671,7 @@ export default function AirportMap({
 
       if (isGate) {
         el.innerHTML = `
-          <div style="background:${isSelected ? '#f59e0b' : p.color};color:${isSelected ? '#00001d' : '#fff'}"
+          <div style="background:${isSelected ? '#f59e0b' : p.color};color:${isSelected ? '#081f5c' : '#fff'}"
             class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold shadow-md border border-white/90 hover:scale-110 transition">
             ${p.badge}
           </div>
@@ -720,33 +745,33 @@ export default function AirportMap({
 
   const handleUseRealGps = () => {
     if (!navigator.geolocation) {
-      setGpsStatus('GPS unavailable in browser — placed at Terminal 1 Check-In B');
+      setGpsStatus(t('map.gpsUnavailableBrowser'));
       return;
     }
-    setGpsStatus('Locating your GPS position...');
+    setGpsStatus(t('map.locatingGps'));
     navigator.geolocation.getCurrentPosition(
       pos => {
         const { latitude, longitude } = pos.coords;
         const inFra = latitude > 50.01 && latitude < 50.07 && longitude > 8.51 && longitude < 8.63;
         if (inFra) {
           const term = latitude < 50.039 ? '3' : '1';
-          const loc = { label: `Live GPS · Terminal ${term}`, lat: latitude, lng: longitude, level: activeLevel, isGps: true };
+          const loc = { label: t('map.liveGps', { term }), lat: latitude, lng: longitude, level: activeLevel, isGps: true };
           setMyLocation(loc);
           setFromSearch(loc.label);
-          setGpsStatus('Locked to your live Frankfurt Airport GPS!');
+          setGpsStatus(t('map.gpsLocked'));
           mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 17.5 });
         } else {
           // User is outside FRA (e.g. Košice / remote) — snap gracefully to FRA entry hub
-          const loc = { label: 'Remote GPS → Snapped to T1 Regional Station (U1)', lat: 50.051166, lng: 8.571503, level: 'U1', isGps: true };
+          const loc = { label: t('map.remoteGpsSnapped'), lat: 50.051166, lng: 8.571503, level: 'U1', isGps: true };
           setMyLocation(loc);
           setFromSearch(loc.label);
           setActiveLevel('U1');
-          setGpsStatus('Outside FRA perimeter — snapped to T1 Regional Train entry (or tap map to move!)');
+          setGpsStatus(t('map.outsideFra'));
           mapRef.current?.flyTo({ center: [loc.lng, loc.lat], zoom: 17 });
         }
       },
       () => {
-        setGpsStatus('Location permission declined — tap map or pick any terminal spot.');
+        setGpsStatus(t('map.gpsPermissionDenied'));
       },
       { timeout: 6000 }
     );
@@ -769,65 +794,52 @@ export default function AirportMap({
   };
 
   return (
-    <section className="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 space-y-3">
-      {/* Top Quick Terminal Jump & Status Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1">Jump to:</span>
-          <button onClick={() => flyToHub(8.5718, 50.0488, '2', 16.0)} className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold transition cursor-pointer">
-            Terminal 1 (A/B/C/Z)
+    <section className="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 space-y-3">
+      {/* Calm Main-Page Style Editorial Jump Links & Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-2.5 border-b border-slate-200">
+        <div className="flex flex-wrap items-center gap-5 text-xs font-semibold">
+          <span className="text-[11px] font-mono-code uppercase tracking-wider text-slate-400">{t('map.jumpTo')}</span>
+          <button onClick={() => flyToHub(8.5718, 50.0488, '2', 16.0)} className="text-slate-700 hover:text-[#081f5c] hover:underline underline-offset-4 cursor-pointer transition">
+            {t('map.hubT1')}
           </button>
-          <button onClick={() => flyToHub(8.5797, 50.0305, '3', 16.2)} className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 text-xs font-semibold transition cursor-pointer">
-            Terminal 3 (G/H/J)
+          <button onClick={() => flyToHub(8.5797, 50.0305, '3', 16.2)} className="text-slate-700 hover:text-[#081f5c] hover:underline underline-offset-4 cursor-pointer transition">
+            {t('map.hubT3')}
           </button>
-          <button onClick={() => flyToHub(8.5715, 50.0512, 'U1', 17.4)} className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold transition cursor-pointer">
-            Regional Train (U1)
+          <button onClick={() => flyToHub(8.5715, 50.0512, 'U1', 17.4)} className="text-slate-700 hover:text-[#081f5c] hover:underline underline-offset-4 cursor-pointer transition">
+            {t('map.hubRegionalTrain')}
           </button>
-          <button onClick={() => flyToHub(8.5697, 50.0529, '3', 17.2)} className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold transition cursor-pointer">
-            Fernbahnhof / Squaire
+          <button onClick={() => flyToHub(8.5697, 50.0529, '3', 17.2)} className="text-slate-700 hover:text-[#081f5c] hover:underline underline-offset-4 cursor-pointer transition">
+            {t('map.hubFernbahnhof')}
           </button>
-          <button onClick={() => flyToHub(8.5755, 50.040, '2', 13.8)} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
-            Full Airport
+          <button onClick={() => flyToHub(8.5755, 50.040, '2', 13.8)} className="text-slate-500 hover:text-slate-900 hover:underline underline-offset-4 cursor-pointer transition">
+            {t('map.hubFullAirport')}
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={showAllMini}
-              onChange={e => setShowAllMini(e.target.checked)}
-              className="accent-blue-600 rounded"
-            />
-            <Eye className="w-3.5 h-3.5 text-blue-600" />
-            <span>Show All Mini Facilities ({pois.length.toLocaleString()})</span>
-          </label>
-
-          <button
-            onClick={() => onOpenSosWithLocation?.(myLocation)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold shadow-sm transition cursor-pointer"
-          >
-            <AlertTriangle className="w-3.5 h-3.5" />
-            <span>SOS From Here</span>
-          </button>
-        </div>
+        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer select-none transition">
+          <input
+            type="checkbox"
+            checked={showAllMini}
+            onChange={e => setShowAllMini(e.target.checked)}
+            className="accent-[#081f5c] rounded"
+          />
+          <Eye className="w-3.5 h-3.5 text-[#081f5c]" />
+          <span>{t('map.showAllFacilities', { count: pois.length.toLocaleString() })}</span>
+        </label>
       </div>
 
-      {/* Category Filter Strip */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+      {/* High-Contrast Underline Category Strip */}
+      <div className="cf-tabbar !gap-5">
         {CAT_FILTERS.map(c => {
           const active = selectedCat === c.id;
           return (
             <button
               key={c.id}
               onClick={() => setSelectedCat(c.id)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 border transition cursor-pointer ${
-                active
-                  ? 'bg-[#00001d] text-white border-[#00001d] shadow-sm'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-              }`}
+              data-active={active}
+              className="cf-tab !text-xs !pb-2.5 inline-flex items-center gap-1.5"
             >
-              <span className="w-2 h-2 rounded-full shrink-0" style={{ background: c.color }} />
+              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: c.color }} />
               {c.label}
             </button>
           );
@@ -844,9 +856,9 @@ export default function AirportMap({
           <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 bg-slate-950 text-white px-5 py-2.5 rounded-2xl shadow-2xl border border-amber-400 flex items-center gap-3">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
             <span className="text-xs sm:text-sm font-semibold">
-              {pickMode === 'from' && 'Click anywhere on the map (or any pin) to set YOUR LOCATION'}
-              {pickMode === 'to' && 'Click anywhere on the map (or any pin) to set YOUR DESTINATION'}
-              {pickMode === 'sos' && 'Click on the map where you are right now for immediate SOS help'}
+              {pickMode === 'from' && t('map.pickModeFrom')}
+              {pickMode === 'to' && t('map.pickModeTo')}
+              {pickMode === 'sos' && t('map.pickModeSos')}
             </span>
             <button onClick={() => setPickMode(null)} className="p-1 rounded-lg bg-white/15 hover:bg-white/25 cursor-pointer">
               <X className="w-4 h-4" />
@@ -864,7 +876,7 @@ export default function AirportMap({
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Filter map: Gate Z62, toilets, water, lounge..."
+                placeholder={t('map.filterPlaceholder')}
                 className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-100 focus:bg-white border border-transparent focus:border-blue-500 text-xs sm:text-sm outline-none transition"
               />
               {searchQuery && (
@@ -877,33 +889,31 @@ export default function AirportMap({
               )}
             </div>
             <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500 px-1">
-              <span>Showing <strong>{visiblePois.length}</strong> facilities on {showAllFloors ? 'all levels' : `Level ${activeLevel}`}</span>
+              <span>{t('map.showingFacilities', { count: visiblePois.length, level: showAllFloors ? t('map.allLevels') : t('map.levelN', { n: activeLevel }) })}</span>
               <button
                 onClick={() => setNavPanelOpen(v => !v)}
                 className="text-blue-600 font-semibold hover:underline cursor-pointer"
               >
-                {navPanelOpen ? 'Hide Navigator' : 'Open Navigator'}
+                {navPanelOpen ? t('map.hideNavigator') : t('map.openNavigator')}
               </button>
             </div>
           </div>
 
-          {/* Go From My Location -> Wanted Navigator */}
+          {/* Go From My Location -> Wanted Navigator (Minimal Un-Boxed Layout) */}
           {navPanelOpen && (
-            <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border border-slate-200 p-3.5 flex-1 overflow-y-auto pointer-events-auto flex flex-col gap-3">
-              <div className="flex items-center justify-between">
+            <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border border-slate-200 p-4 flex-1 overflow-y-auto pointer-events-auto flex flex-col gap-3.5">
+              <div className="flex items-center justify-between pb-2.5 border-b border-slate-200">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center">
-                    <Navigation className="w-4 h-4" />
-                  </div>
+                  <Navigation className="w-4 h-4 text-[#081f5c]" />
                   <div>
-                    <h3 className="font-display font-bold text-sm text-slate-900">Go To Destination</h3>
-                    <p className="text-[11px] text-slate-500">From your location to anywhere in FRA</p>
+                    <h3 className="font-display font-bold text-sm text-slate-900 leading-tight">{t('map.goToDestination')}</h3>
+                    <p className="text-[11px] text-slate-500">{t('map.indoorDirections')}</p>
                   </div>
                 </div>
                 <button
                   onClick={swapFromTo}
-                  title="Swap start and destination"
-                  className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                  title={t('map.swapTitle')}
+                  className="p-1.5 text-slate-500 hover:text-[#081f5c] cursor-pointer transition"
                 >
                   <ArrowUpDown className="w-3.5 h-3.5" />
                 </button>
@@ -911,23 +921,23 @@ export default function AirportMap({
 
               {/* FROM input */}
               <div className="space-y-1.5 relative">
-                <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-blue-700">1. My Location (Start)</label>
-                  <div className="flex items-center gap-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <label className="font-mono-code font-semibold uppercase tracking-wider text-slate-500">{t('map.startLocation')}</label>
+                  <div className="flex items-center gap-3 font-semibold">
                     <button
                       onClick={handleUseRealGps}
-                      className="text-[11px] px-2 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      className="text-[#081f5c] hover:underline inline-flex items-center gap-1 cursor-pointer"
                     >
                       <LocateFixed className="w-3 h-3" />
                       GPS
                     </button>
                     <button
                       onClick={() => setPickMode(pickMode === 'from' ? null : 'from')}
-                      className={`text-[11px] px-2 py-0.5 rounded-md font-semibold cursor-pointer ${
-                        pickMode === 'from' ? 'bg-amber-400 text-slate-950' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                      className={`hover:underline cursor-pointer ${
+                        pickMode === 'from' ? 'text-[#a87c38] font-bold underline' : 'text-slate-600'
                       }`}
                     >
-                      Tap Map
+                      {pickMode === 'from' ? t('map.picking') : t('map.pickOnMap')}
                     </button>
                   </div>
                 </div>
@@ -935,12 +945,12 @@ export default function AirportMap({
                   type="text"
                   value={fromSearch}
                   onChange={e => setFromSearch(e.target.value)}
-                  placeholder="Type terminal, train station, gate..."
-                  className="w-full px-3 py-2 rounded-xl bg-blue-50/70 border border-blue-200 focus:border-blue-500 focus:bg-white text-xs font-medium outline-none"
+                  placeholder={t('map.startPlaceholder')}
+                  className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 focus:border-[#081f5c] text-xs font-medium text-slate-900 outline-none transition"
                 />
-                {gpsStatus && <div className="text-[11px] text-blue-700 bg-blue-50 px-2 py-1 rounded-lg">{gpsStatus}</div>}
+                {gpsStatus && <div className="text-[11px] text-[#081f5c] font-medium">{gpsStatus}</div>}
                 {fromMatches.length > 0 && (
-                  <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-xl border border-slate-200 shadow-xl max-h-44 overflow-y-auto">
+                  <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-lg border border-slate-200 shadow-xl max-h-44 overflow-y-auto">
                     {fromMatches.map((m, i) => (
                       <button
                         key={i}
@@ -949,10 +959,10 @@ export default function AirportMap({
                           setFromSearch(m.label);
                           setActiveLevel(String(m.level || '2'));
                         }}
-                        className="w-full px-3 py-2 text-left text-xs hover:bg-blue-50 border-b border-slate-100 last:border-0 cursor-pointer flex items-center justify-between"
+                        className="w-full px-3 py-2 text-left text-xs hover:bg-slate-50 border-b border-slate-100 last:border-0 cursor-pointer flex items-center justify-between"
                       >
                         <span className="font-medium text-slate-800 truncate">{m.label}</span>
-                        <span className="text-[10px] text-slate-400 ml-2 shrink-0">Lvl {m.level}</span>
+                        <span className="text-[10px] text-slate-400 ml-2 shrink-0">{t('map.lvl')} {m.level}</span>
                       </button>
                     ))}
                   </div>
@@ -961,26 +971,26 @@ export default function AirportMap({
 
               {/* TO input */}
               <div className="space-y-1.5 relative">
-                <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-amber-700">2. Wanted Destination</label>
+                <div className="flex items-center justify-between text-[11px]">
+                  <label className="font-mono-code font-semibold uppercase tracking-wider text-slate-500">{t('map.destination')}</label>
                   <button
                     onClick={() => setPickMode(pickMode === 'to' ? null : 'to')}
-                    className={`text-[11px] px-2 py-0.5 rounded-md font-semibold cursor-pointer ${
-                      pickMode === 'to' ? 'bg-amber-400 text-slate-950' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                    className={`font-semibold hover:underline cursor-pointer ${
+                      pickMode === 'to' ? 'text-[#a87c38] font-bold underline' : 'text-slate-600'
                     }`}
                   >
-                    Tap Map
+                    {pickMode === 'to' ? t('map.picking') : t('map.pickOnMap')}
                   </button>
                 </div>
                 <input
                   type="text"
                   value={toSearch}
                   onChange={e => setToSearch(e.target.value)}
-                  placeholder="Where do you want to go? (e.g. Gate Z62, Belt 14, Toilets...)"
-                  className="w-full px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200 focus:border-amber-500 focus:bg-white text-xs font-medium outline-none"
+                  placeholder={t('map.destPlaceholder')}
+                  className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 focus:border-[#081f5c] text-xs font-medium text-slate-900 outline-none transition"
                 />
                 {toMatches.length > 0 && (
-                  <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-xl border border-slate-200 shadow-xl max-h-48 overflow-y-auto">
+                  <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-lg border border-slate-200 shadow-xl max-h-48 overflow-y-auto">
                     {toMatches.map(p => (
                       <button
                         key={p.id}
@@ -988,43 +998,45 @@ export default function AirportMap({
                           setWantedDest(p);
                           setToSearch(p.name);
                         }}
-                        className="w-full px-3 py-2 text-left text-xs hover:bg-amber-50 border-b border-slate-100 last:border-0 cursor-pointer flex items-center justify-between gap-2"
+                        className="w-full px-3 py-2 text-left text-xs hover:bg-slate-50 border-b border-slate-100 last:border-0 cursor-pointer flex items-center justify-between gap-2"
                       >
                         <div className="truncate">
                           <div className="font-semibold text-slate-800 truncate">{p.name}</div>
-                          <div className="text-[10px] text-slate-500">{p.catName} · T{p.terminal} Pier {p.pier || '-'}</div>
+                          <div className="text-[10px] text-slate-500">{p.catName} · T{p.terminal} {t('flightBoard.pier')} {p.pier || '-'}</div>
                         </div>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">Lvl {p.level}</span>
+                        <span className="text-[10px] text-slate-500 shrink-0">{t('map.lvl')} {p.level}</span>
                       </button>
                     ))}
                   </div>
                 )}
               </div>
 
-              {/* Accessible route toggle */}
-              <label className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+              {/* Clean Borderless Step-free Option */}
+              <label className="flex items-center justify-between py-2 border-y border-slate-100 cursor-pointer">
                 <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
-                  <Accessibility className="w-4 h-4 text-indigo-600" />
-                  Step-free route (Elevators only)
+                  <Accessibility className="w-4 h-4 text-[#081f5c]" />
+                  {t('map.stepFreeRoute')}
                 </span>
                 <input
                   type="checkbox"
                   checked={accessible}
                   onChange={e => setAccessible(e.target.checked)}
-                  className="accent-indigo-600"
+                  className="accent-[#081f5c]"
                 />
               </label>
 
-              {/* Quick Suggestions if no destination yet */}
+              {/* Calm Clean Quick Routes List */}
               {!wantedDest && !routeResult && (
-                <div className="space-y-1.5 pt-1">
-                  <div className="text-[11px] font-semibold text-slate-500">Popular quick routes:</div>
-                  <div className="grid grid-cols-2 gap-1.5">
+                <div className="space-y-1">
+                  <div className="text-[11px] font-mono-code uppercase tracking-wider text-slate-400 pb-1">
+                    {t('map.popularRoutes')}
+                  </div>
+                  <div className="divide-y divide-slate-100">
                     {[
-                      { label: 'Gate Z62 (T1 Non-Schengen)', match: 'Gate Z62' },
-                      { label: 'Gate J6 (New Terminal 3)', match: 'Gate J6' },
-                      { label: 'Medical Center (T1)', match: 'Medical Center' },
-                      { label: 'Baggage Belt 14', match: 'Belt 14' }
+                      { label: t('map.routeGateZ62'), match: 'Gate Z62' },
+                      { label: t('map.routeGateJ6'), match: 'Gate J6' },
+                      { label: t('map.routeMedicalCenter'), match: 'Medical Center' },
+                      { label: t('map.routeBaggageBelt14'), match: 'Belt 14' }
                     ].map(q => (
                       <button
                         key={q.label}
@@ -1035,9 +1047,10 @@ export default function AirportMap({
                             setToSearch(found.name);
                           }
                         }}
-                        className="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-left text-[11px] font-semibold text-slate-700 hover:text-blue-800 transition cursor-pointer"
+                        className="w-full py-2 text-left text-xs font-semibold text-slate-700 hover:text-[#081f5c] flex items-center justify-between transition cursor-pointer"
                       >
-                        → {q.label}
+                        <span>{q.label}</span>
+                        <span className="text-slate-400">→</span>
                       </button>
                     ))}
                   </div>
@@ -1047,7 +1060,7 @@ export default function AirportMap({
               {/* Route Summary & Step-by-Step Turns */}
               {routeLoading && (
                 <div className="p-3 rounded-xl bg-blue-50 text-blue-700 text-xs font-medium animate-pulse">
-                  Calculating live Frankfurt Airport indoor route...
+                  {t('map.calculatingRoute')}
                 </div>
               )}
 
@@ -1055,13 +1068,13 @@ export default function AirportMap({
                 <div className="space-y-2.5 border-t border-slate-200 pt-2.5">
                   <div
                     className={`p-3 rounded-2xl text-white ${
-                      routeResult.isSos ? 'bg-gradient-to-r from-red-600 to-rose-600' : 'bg-gradient-to-r from-[#00001d] to-[#1e40af]'
+                      routeResult.isSos ? 'bg-gradient-to-r from-red-600 to-rose-600' : 'bg-gradient-to-r from-[#081f5c] to-[#26517d]'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <div>
                         <div className="text-[11px] uppercase tracking-wider text-sky-200 font-semibold">
-                          {routeResult.isSos ? 'SOS Rescue Route Active' : routeResult.crossTerminal ? 'Multi-Terminal + SkyLine Route' : 'Indoor Route Ready'}
+                          {routeResult.isSos ? t('map.sosRouteActive') : routeResult.crossTerminal ? t('map.multiTerminalRoute') : t('map.indoorRouteReady')}
                         </div>
                         <div className="font-display text-lg font-extrabold flex items-center gap-2">
                           <span>{routeResult.durationText}</span>
@@ -1076,7 +1089,7 @@ export default function AirportMap({
                           onClearExternalRoute?.();
                         }}
                         className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 cursor-pointer"
-                        title="Clear Route"
+                        title={t('map.clearRoute')}
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -1085,7 +1098,7 @@ export default function AirportMap({
                     {routeResult.crossTerminal && (
                       <div className="mt-2 px-2.5 py-1.5 rounded-xl bg-white/15 text-[11px] flex items-center gap-1.5">
                         <Train className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                        <span>Includes free SkyLine People Mover shuttle (Terminal {routeResult.fromTerminal} ↔ Terminal {routeResult.toTerminal})</span>
+                        <span>{t('map.includesSkyline', { from: routeResult.fromTerminal, to: routeResult.toTerminal })}</span>
                       </div>
                     )}
                   </div>
@@ -1115,7 +1128,7 @@ export default function AirportMap({
                             dangerouslySetInnerHTML={{ __html: step.h || step.sh }}
                           />
                           <div className="text-[10px] text-slate-500 mt-1 flex items-center gap-2">
-                            <span>Level {step.l}{step.tl && step.tl !== step.l ? ` → ${step.tl}` : ''}</span>
+                            <span>{t('sos.level')} {step.l}{step.tl && step.tl !== step.l ? ` → ${step.tl}` : ''}</span>
                             <span>•</span>
                             <span>{step.dt || `${step.d} m`}</span>
                             {step.m > 0 && (
@@ -1153,7 +1166,7 @@ export default function AirportMap({
                     setActiveLevel(l.label);
                   }}
                   className={`w-9 h-8 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    active ? 'bg-[#00001d] text-white shadow' : 'text-slate-700 hover:bg-slate-100'
+                    active ? 'bg-[#081f5c] text-white shadow' : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
                   {l.label}
@@ -1195,15 +1208,15 @@ export default function AirportMap({
 
               <div className="grid grid-cols-3 gap-1.5 text-center">
                 <div className="bg-slate-50 rounded-xl p-1.5 border border-slate-100">
-                  <div className="text-[10px] text-slate-400 uppercase font-semibold">Terminal</div>
+                  <div className="text-[10px] text-slate-400 uppercase font-semibold">{t('cabinet.terminalLabel')}</div>
                   <div className="text-xs font-bold text-slate-800">T{selectedPoi.terminal || '1'}</div>
                 </div>
                 <div className="bg-slate-50 rounded-xl p-1.5 border border-slate-100">
-                  <div className="text-[10px] text-slate-400 uppercase font-semibold">Pier/Hall</div>
-                  <div className="text-xs font-bold text-slate-800">{selectedPoi.pier || 'Main'}</div>
+                  <div className="text-[10px] text-slate-400 uppercase font-semibold">{t('map.pierHall')}</div>
+                  <div className="text-xs font-bold text-slate-800">{selectedPoi.pier || t('map.main')}</div>
                 </div>
                 <div className="bg-slate-50 rounded-xl p-1.5 border border-slate-100">
-                  <div className="text-[10px] text-slate-400 uppercase font-semibold">Level</div>
+                  <div className="text-[10px] text-slate-400 uppercase font-semibold">{t('sos.level')}</div>
                   <div className="text-xs font-bold text-slate-800">{selectedPoi.level}</div>
                 </div>
               </div>
@@ -1248,7 +1261,7 @@ export default function AirportMap({
                   }}
                   className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer"
                 >
-                  Set As My Start
+                  {t('map.setAsStart')}
                 </button>
                 <button
                   onClick={() => {
@@ -1257,7 +1270,7 @@ export default function AirportMap({
                   }}
                   className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition cursor-pointer"
                 >
-                  Navigate Here →
+                  {t('map.navigateHere')}
                 </button>
               </div>
             </div>
