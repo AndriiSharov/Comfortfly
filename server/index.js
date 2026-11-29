@@ -217,6 +217,7 @@ app.post('/api/fra/parking/book', (req, res) => {
 // --- Direct Android APK Download Endpoint ---
 app.get('/download/Comfortfly-FRA.apk', (_req, res) => {
   const candidates = [
+    path.join(__dirname, '..', 'downloads', 'Comfortfly-FRA.apk'),
     path.join(__dirname, '..', 'Comfortfly-FRA.apk'),
     '/home/user/Comfortfly-FRA.apk'
   ];
