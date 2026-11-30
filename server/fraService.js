@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
 
 const FRAPORT_BASE = 'https://fraport-appservices-webapps-mapservice.azurewebsites.net';
-const FRAPORT_KEY = process.env.FRAPORT_API_KEY || ''; 
+const FRAPORT_KEY = process.env.FRAPORT_API_KEY || '';
 
 let areasData = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'fra_areas.json'), 'utf8'));
 let poisRaw = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'fra_pois.json'), 'utf8'));
@@ -127,6 +127,7 @@ export function getRealtime() {
 
 export async function getPoiDetail(poiId) {
   const local = enrichedPois.find(p => p.id === poiId);
+  if (!FRAPORT_KEY) return local || null;
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 5000);
@@ -351,6 +352,7 @@ export async function getLiveRadarPlanes({ refresh = false } = {}) {
 }
 
 async function refreshFlightsBackground() {
+  if (!FRAPORT_KEY) return;
   try {
     const [depRes, arrRes] = await Promise.all([
       fetch(`${FRAPORT_BASE}/api/flight/departures?lang=en&hours=20`, { headers: { 'X-Api-Key': FRAPORT_KEY } }),
@@ -366,6 +368,7 @@ async function refreshFlightsBackground() {
 }
 
 async function callFraportRoute(fromLat, fromLng, fromLevel, toLat, toLng, toLevel, accessible) {
+  if (!FRAPORT_KEY) return null;
   const fromStr = `${Number(fromLat).toFixed(6)},${Number(fromLng).toFixed(6)},${fromLevel}`;
   const toStr = `${Number(toLat).toFixed(6)},${Number(toLng).toFixed(6)},${toLevel}`;
   const url = `${FRAPORT_BASE}/api/route?from=${encodeURIComponent(fromStr)}&to=${encodeURIComponent(toStr)}&lang=en&accessible=${accessible ? '1' : '0'}`;
